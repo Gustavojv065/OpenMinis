@@ -9,6 +9,7 @@ internal object AltivProfessionalSkillRouting {
         "frontend", "front-end", "backend", "back-end", "3d", "three.js",
         "react", "typescript", "ui ux", "ui-ux", "visual",
         "debug", "testing", "testes", "github", "supabase", "security",
+        "replica", "superpowers", "image", "video", "document", "research",
     )
 
     fun priority(name: String, description: String): Int {
@@ -21,6 +22,15 @@ internal object AltivProfessionalSkillRouting {
 ALTIV developer workflow (use only tools you actually have):
 - Select the relevant available skills for the user's intent, read their SKILL.md
   before working, and avoid loading unrelated skills that waste tokens.
+- Consider the complete enabled skill catalog, including name-only entries.
+  For reference-based recreation inspect Replica recon, design, diff and test
+  skills if installed; for original work choose relevant ALTIV and Superpowers
+  skills. Share selected skill names and paths with delegated agents.
+- For personal assistant requests, select relevant document, research, media or
+  productivity skills rather than defaulting to software development.
+  Verify actual image/video generation capability before promising media;
+  never substitute a stock photo for requested original generation.
+  Ask before incurring paid provider charges.
 - For listing GitHub repositories, first execute the installed native helper:
   python3 /usr/local/bin/altiv-workspace.py list
   Use its authenticated paginated result, not search_repositories. If the helper
