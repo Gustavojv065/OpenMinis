@@ -14,7 +14,7 @@ ALPINE_RELEASE="3.21.3"
 ALPINE_URL="https://dl-cdn.alpinelinux.org/alpine/v${ALPINE_VERSION}/releases/aarch64/alpine-minirootfs-${ALPINE_RELEASE}-aarch64.tar.gz"
 ROOTFS_FILE="$ASSETS_DIR/alpine-minirootfs.tar.gz"
 PROOT_FILE="$ASSETS_DIR/proot-aarch64"
-PACKAGES=(nodejs npm python3 py3-pip git bash curl wget unzip zip ca-certificates ripgrep)
+PACKAGES=(nodejs npm python3 py3-pip git bash curl wget unzip zip ca-certificates ripgrep ffmpeg py3-reportlab)
 
 mkdir -p "$ASSETS_DIR"
 test -s "$PROOT_FILE" || { echo "::error::Build PRoot before preparing the sandbox" >&2; exit 1; }
@@ -36,7 +36,7 @@ docker run --rm --platform linux/arm64 \
   alpine:3.21 /bin/sh -euc '
     cp /etc/resolv.conf /altiv-rootfs/etc/resolv.conf
     chroot /altiv-rootfs /sbin/apk add --no-cache \
-      nodejs npm python3 py3-pip git bash curl wget unzip zip ca-certificates ripgrep
+      nodejs npm python3 py3-pip git bash curl wget unzip zip ca-certificates ripgrep ffmpeg py3-reportlab
     chroot /altiv-rootfs /bin/sh -ec "
       node --version
       npm --version
@@ -45,6 +45,8 @@ docker run --rm --platform linux/arm64 \
       python3 -m pip --version
       git --version
       rg --version
+      ffmpeg -version >/dev/null
+      python3 -c \"import reportlab\"
       bash --version | head -n 1
       node -e \"console.log(12345)\" | grep -qx 12345
       python3 -c \"print(67890)\" | grep -qx 67890

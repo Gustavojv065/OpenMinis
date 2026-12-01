@@ -19,6 +19,14 @@ class AltivProfessionalSkillRoutingTest {
         assertEquals(0, AltivProfessionalSkillRouting.priority("Cooking", "Recipes"))
     }
 
+    @Test fun requestRoutesPortugueseAudioTermsBeforeUnrelatedSkills() {
+        val terms = AltivProfessionalSkillRouting.terms("Quero criar uma narração em áudio")
+        val audio = AltivProfessionalSkillRouting.relevance(terms, "Narração em áudio", "Edição de voz")
+        val backend = AltivProfessionalSkillRouting.relevance(terms, "Backend", "Criar uma API")
+        assertTrue(audio > backend)
+        assertEquals(setOf("narracao", "audio"), terms)
+    }
+
     @Test fun codingGuidancePreservesExistingRepoAndRequiresTests() {
         val guidance = AltivProfessionalSkillRouting.GUIDANCE
         assertTrue(guidance.contains("SKILL.md"))

@@ -17039,7 +17039,8 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
         // restore, returning to the app) queue a background rescan instead;
         // see SkillRepository.requestReload. The old per-send
         // reloadFromDisk() cost ~2 s per send for a user with 490 skills.
-        val skillFragment = skillRepository?.skillPromptFragment(activeSessionId)
+        val skillRequest = _messages.value.lastOrNull { it.role == "user" && !it.isQueued }?.content.orEmpty()
+        val skillFragment = skillRepository?.skillPromptFragment(activeSessionId, skillRequest)
         // [T-mcp-integration-android] Re-read servers.json (the CLI / file
         // browser may have changed it out-of-band) then build the Top-20
         // enabled-MCP disclosure, injected right after the skills fragment.

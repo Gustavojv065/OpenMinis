@@ -1,0 +1,10 @@
+{
+  "client_id": "https://altiv.online/oauth/altiv-vercel-client.json",
+  "client_name": "ALTIV DEV AI",
+  "client_uri": "https://github.com/Gustavojv065/OpenMinis",
+  "redirect_uris": ["http://localhost:54546/callback"],
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none",
+  "application_type": "native"
+}

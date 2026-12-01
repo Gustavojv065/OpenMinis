@@ -2721,4 +2721,7 @@
     <string name="mcp_dcr_registration_unreadable">The registration response could not be read.</string>
     <string name="mcp_dcr_http_status">%1$s returned HTTP %2$d.</string>
     <string name="mcp_dcr_unreadable">%1$s returned data that could not be read.</string>
+    <string name="alarm_notification_title">Alarm</string>
+    <string name="alarm_notification_channel">Alarms and timers</string>
+    <string name="alarm_notification_description">Alarms and timers scheduled by the assistant</string>
 </resources>

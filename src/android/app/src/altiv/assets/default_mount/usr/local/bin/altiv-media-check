@@ -1,0 +1,28 @@
+#!/bin/sh
+# On upgrades, keep the user's existing Alpine rootfs and projects intact.
+set -eu
+
+ready() {
+    command -v ffmpeg >/dev/null 2>&1 &&
+        command -v ffprobe >/dev/null 2>&1 &&
+        python3 -c 'import reportlab' >/dev/null 2>&1
+}
+
+case "${1:-}" in
+    "") ;;
+    --install)
+        if ! ready; then
+            apk add --no-cache ffmpeg py3-reportlab
+        fi
+        ;;
+    *)
+        printf '%s\n' 'Usage: altiv-media-check [--install]' >&2
+        exit 2
+        ;;
+esac
+
+if ! ready; then
+    printf '%s\n' 'Media dependencies are missing. With approval and internet access, run: altiv-media-check --install' >&2
+    exit 1
+fi
+printf '%s\n' 'FFmpeg, FFprobe and PDF generation are available.'

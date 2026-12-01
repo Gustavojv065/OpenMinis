@@ -235,6 +235,12 @@ jobs:
           for attempt in 1 2 3; do
             if ./gradlew --no-daemon :app:testAltivDebugUnitTest \
             --tests 'com.openminis.app.mcp.MCPQuickConnectCatalogTest' \
+            --tests 'com.openminis.app.mcp.oauth.McpOAuthDiscoveryTest' \
+            --tests 'com.openminis.app.provider.ImageEditRoutingMatrixTest' \
+            --tests 'com.openminis.app.sandbox.offload.ModelUseNoMediaFailsTest' \
+            --tests 'com.openminis.app.sandbox.offload.CalendarDateParsingTest' \
+            --tests 'com.openminis.app.sandbox.offload.SpeechOffloadHandlerTest' \
+            --tests 'com.openminis.app.scheduled.ScheduledTriggersTest' \
             --tests 'com.openminis.app.mcp.SupabaseMcpProjectScopeTest' \
             --tests 'com.openminis.app.ui.terminal.LocalPreviewAddressTest' \
             --tests 'com.openminis.app.ui.settings.AltivModelHealthProbeTest' \
@@ -314,6 +320,7 @@ jobs:
         # Auth project as the ALTIV DEV Web Master panel.
         # NEVER include service_role or sb_secret_ keys in APK builds.
         env:
+          ALTIV_VERCEL_CLIENT_METADATA_URL: ${{ vars.ALTIV_VERCEL_CLIENT_METADATA_URL }}
           ALTIV_COMMERCIAL_URL: ${{ secrets.ALTIV_COMMERCIAL_URL }}
           ALTIV_COMMERCIAL_PUBLISHABLE_KEY: ${{ secrets.ALTIV_COMMERCIAL_PUBLISHABLE_KEY }}
         run: |
@@ -337,6 +344,7 @@ jobs:
           cp "$RUNNER_TEMP/altiv-signature.txt" "$APK.signature.txt"
           unzip -Z1 "$APK" > "$RUNNER_TEMP/apk-files.txt"
           test "$(grep -Ec '^assets/superpowers/skills/[^/]+/SKILL.md$' "$RUNNER_TEMP/apk-files.txt")" -eq 15
+          test "$(grep -Ec '^assets/altiv-skills/skills/[^/]+/SKILL.md$' "$RUNNER_TEMP/apk-files.txt")" -eq 93
           grep -Fxq 'assets/superpowers/LICENSE' "$RUNNER_TEMP/apk-files.txt"
           # The publisher must be packaged into the actual installable APK,
           # not merely present in the source tree during compilation.
@@ -369,7 +377,7 @@ jobs:
             exit 1
           fi
           # Green Android build without executable toolchain must fail.
-          for required_bin in node npm npx python3 git bash rg; do
+          for required_bin in node npm npx python3 git bash rg ffmpeg ffprobe; do
             if ! grep -Eq "(^|/)(usr/bin|bin)/${required_bin}$" "$RUNNER_TEMP/altiv-rootfs-contents.txt"; then
               echo "::error::Toolchain executable missing in final APK: $required_bin"
               exit 1
@@ -383,6 +391,9 @@ jobs:
             echo '::error::ALTIV workspace helper missing from final APK'
             exit 1
           }
+          grep -Fxq 'assets/default_mount/usr/local/bin/altiv-document.py' "$RUNNER_TEMP/apk-files.txt"
+          grep -Fxq 'assets/default_mount/usr/local/bin/altiv-video.py' "$RUNNER_TEMP/apk-files.txt"
+          grep -Fxq 'assets/default_mount/usr/local/bin/altiv-media-check' "$RUNNER_TEMP/apk-files.txt"
           echo "Verified Alpine rootfs and core programming tools in APK: $ROOTFS_ENTRY"
           sha256sum "$APK" > "$APK.sha256"
           ls -lh "$APK" "$APK.sha256"

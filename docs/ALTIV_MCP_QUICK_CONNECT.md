@@ -57,3 +57,18 @@ Não incluir tokens em URL, código, logs ou screenshots. Usar escopos mínimos,
 preferir leitura e exigir autorização para operações destrutivas. O app
 continua licenciado sob GPLv3 e esta mudança não altera credenciais,
 permissões Android, nem execução do agente.
+
+## Login Vercel no APK ALTIV
+
+Publique [o documento do cliente](oauth/altiv-vercel-client.json) em um
+endereço HTTPS público do ALTIV que sirva `application/json`. Ajuste o campo
+`client_id` do documento para o endereço exato onde ele for publicado.
+Configure esse mesmo endereço como
+`ALTIV_VERCEL_CLIENT_METADATA_URL` nas variáveis do GitHub Actions ou no
+ambiente Gradle. O endereço público vira o `client_id` OAuth para
+`https://mcp.vercel.com`, com autorização no navegador, PKCE e callback
+local. A variável contém um endereço público e pode ser inspecionada no APK.
+
+Para homologar, conecte a Vercel no Android, aprove uma equipe de teste,
+reabra o app, liste os projetos autorizados e revogue a conexão. Verifique
+também que integrações MCP que usam registro dinâmico continuam funcionando.

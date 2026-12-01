@@ -35,6 +35,8 @@ class MCPOAuthDiscovery(
     private val cache: McpDcrCache,
     private val http: OkHttpClient = defaultClient,
     private val now: () -> Double = { System.currentTimeMillis() / 1000.0 },
+    private val clientName: String = "Minis",
+    private val vercelClientMetadataUrl: String = "",
 ) {
 
     /** What a discovery attempt produced. */
@@ -49,6 +51,7 @@ class MCPOAuthDiscovery(
          *  public client rarely gets one). The sign-in copies it to the
          *  server's own secret, where the token requests look. */
         val clientSecret: String?,
+        val usesClientMetadata: Boolean = false,
     )
 
     // -- Registered-client cache --
@@ -97,7 +100,12 @@ class MCPOAuthDiscovery(
 
             // 1. Unauthenticated probe. A 401 is the EXPECTED answer here.
             AppLogger.info(TAG, "[DCR] probing $mcpUrl")
-            val resourceMetaUrl = probeForResourceMetadata(mcpUrl.toString())
+            val vercel = mcpUrl.isHttps && mcpUrl.host == "mcp.vercel.com" && mcpUrl.port == 443
+            val resourceMetaUrl = if (vercel && vercelClientMetadataUrl.isNotBlank()) {
+                mcpUrl.resolve("/.well-known/oauth-protected-resource").toString()
+            } else {
+                probeForResourceMetadata(mcpUrl.toString())
+            }
 
             // 2. RFC 9728 -> authorization_servers[]
             val resourceMeta = getJson(resourceMetaUrl, "protected-resource")
@@ -123,6 +131,47 @@ class MCPOAuthDiscovery(
                 if ((0 until methods.length()).none { methods.optString(it) == "S256" }) {
                     throw McpDiscoveryException(McpDiscoveryException.Kind.NO_PKCE)
                 }
+            }
+
+            val scopes = meta.optJSONArray("scopes_supported")
+                ?.let { arr -> (0 until arr.length()).mapNotNull { arr.optString(it).ifEmpty { null } } }
+                ?.takeIf { it.isNotEmpty() }
+                ?.joinToString(" ")
+            if (vercel && vercelClientMetadataUrl.isNotBlank()) {
+                val clientId = vercelClientMetadataUrl.toHttpUrlOrNull()
+                if (clientId == null || !clientId.isHttps || clientId.fragment != null ||
+                    clientId.username.isNotEmpty() || clientId.password.isNotEmpty() ||
+                    authEndpoint.toHttpUrlOrNull()?.isHttps != true ||
+                    tokenEndpoint.toHttpUrlOrNull()?.isHttps != true
+                ) {
+                    throw McpDiscoveryException(McpDiscoveryException.Kind.METADATA_INCOMPLETE)
+                }
+                val resource = resourceMeta.optString("resource").toHttpUrlOrNull()
+                if (resource == null || resource.scheme != mcpUrl.scheme || resource.host != mcpUrl.host ||
+                    resource.port != mcpUrl.port
+                ) {
+                    throw McpDiscoveryException(McpDiscoveryException.Kind.METADATA_INCOMPLETE)
+                }
+                val resourceScopes = resourceMeta.optJSONArray("scopes_supported")
+                val requestedScopes = resourceScopes?.let { listed ->
+                    (0 until listed.length()).mapNotNull { listed.optString(it).ifBlank { null } }
+                        .joinToString(" ").ifBlank { null }
+                }
+                return@withContext Outcome(
+                    config = MCPOAuthConfig(
+                        mode = MCPOAuthConfig.MODE_DYNAMIC,
+                        clientId = vercelClientMetadataUrl,
+                        authorizationEndpoint = authEndpoint,
+                        tokenEndpoint = tokenEndpoint,
+                        scopes = requestedScopes,
+                        redirectUri = redirectUri,
+                        resource = resourceMeta.getString("resource"),
+                    ),
+                    issuer = issuer,
+                    reusedCachedClient = false,
+                    clientSecret = null,
+                    usesClientMetadata = true,
+                )
             }
 
             // 4. DCR, or the documented fallback.
@@ -174,10 +223,6 @@ class MCPOAuthDiscovery(
                 }
             }
 
-            val scopes = meta.optJSONArray("scopes_supported")
-                ?.let { arr -> (0 until arr.length()).mapNotNull { arr.optString(it).ifEmpty { null } } }
-                ?.takeIf { it.isNotEmpty() }
-                ?.joinToString(" ")
             Outcome(
                 config = MCPOAuthConfig(
                     mode = MCPOAuthConfig.MODE_DYNAMIC,
@@ -249,7 +294,7 @@ class MCPOAuthDiscovery(
             ?: throw McpDiscoveryException(McpDiscoveryException.Kind.BAD_REGISTRATION_ENDPOINT)
         val body = JSONObject().apply {
             put("redirect_uris", JSONArray().put(redirectUri))
-            put("client_name", "Minis")
+            put("client_name", clientName)
             put("grant_types", JSONArray().put("authorization_code").put("refresh_token"))
             put("response_types", JSONArray().put("code"))
             put("token_endpoint_auth_method", "none")

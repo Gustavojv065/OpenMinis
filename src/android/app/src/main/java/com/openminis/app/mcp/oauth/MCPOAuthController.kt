@@ -3,6 +3,8 @@ package com.openminis.app.mcp.oauth
 
 import android.content.Context
 import android.net.Uri
+import com.openminis.app.BuildConfig
+import com.openminis.app.R
 import com.openminis.app.auth.OAuthCallbackServer
 import com.openminis.app.logging.AppLogger
 import kotlinx.coroutines.Dispatchers
@@ -69,7 +71,11 @@ class MCPOAuthController(
     private val watchDismissal: (onDismissed: () -> Unit) -> (() -> Unit) = ::watchForReturnWithoutCallback,
 ) {
 
-    val discovery = MCPOAuthDiscovery(secrets, dcrCache, http)
+    val discovery = MCPOAuthDiscovery(
+        secrets, dcrCache, http,
+        clientName = context.getString(R.string.app_name),
+        vercelClientMetadataUrl = BuildConfig.ALTIV_VERCEL_CLIENT_METADATA_URL,
+    )
 
     /** How an authorization ended. Every case but [Success] leaves the tokens
      *  as they were, except [GrantRejected], which clears them. */
@@ -183,7 +189,7 @@ class MCPOAuthController(
             return Result.Failed("Redirect URI must be a loopback address, e.g. $DEFAULT_REDIRECT_URI.")
         }
         val port = runCatching { URI(redirect).port.takeIf { it > 0 } }.getOrNull() ?: LOOPBACK_PORT
-        val resource = McpPkce.canonicalResourceUri(serverUrl)
+        val resource = oauth.resource ?: McpPkce.canonicalResourceUri(serverUrl)
         val pkce = McpPkce.newPkce()
         val authUrl = McpPkce.buildAuthorizationUrl(
             authorizationEndpoint = oauth.authorizationEndpoint,
@@ -380,7 +386,10 @@ class MCPOAuthController(
             when {
                 result is Result.Success -> return SignInOutcome.SignedIn(outcome.config)
                 result is Result.ClientRejected &&
-                    MCPOAuthSignInLogic.registersAgain(attempt, dynamic = true) -> {
+                    MCPOAuthSignInLogic.registersAgain(
+                        attempt,
+                        dynamic = !outcome.usesClientMetadata,
+                    ) -> {
                     AppLogger.info(TAG, "[SignIn] '$server': issuer=${outcome.issuer} no longer knows this client - registering again")
                     discovery.forgetClientId(outcome.issuer)
                     forceRegister = true
@@ -425,7 +434,7 @@ class MCPOAuthController(
         withContext(Dispatchers.IO) {
             var stored = secrets.tokens(server) ?: return@withContext Freshness.NEEDS_SIGN_IN
             var clientSecret = secrets.clientSecret(server)
-            var resource = McpPkce.canonicalResourceUri(serverUrl)
+            var resource = oauth.resource ?: McpPkce.canonicalResourceUri(serverUrl)
             readBridge(server)?.let { b ->
                 val access = b.optString("access_token", "")
                 if (access.isNotEmpty()) {

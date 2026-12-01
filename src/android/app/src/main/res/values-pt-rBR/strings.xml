@@ -1960,4 +1960,7 @@
     <string name="mcp_signin_not_signed_in">Não conectado</string>
     <string name="mcp_signin_sign_in">Entrar</string>
     <string name="mcp_signin_reset_confirm">Redefinir</string>
+    <string name="alarm_notification_title">Alarme</string>
+    <string name="alarm_notification_channel">Alarmes e temporizadores</string>
+    <string name="alarm_notification_description">Alarmes e temporizadores agendados pelo assistente</string>
 </resources>
