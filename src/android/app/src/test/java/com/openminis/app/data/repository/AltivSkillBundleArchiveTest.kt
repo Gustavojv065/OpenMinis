@@ -44,6 +44,13 @@ class AltivSkillBundleArchiveTest {
         assertTrue(packages.all { AltivSkillBundleArchive.safeInnerArchive(it.archive) })
     }
 
+    @Test fun accepts93SkillsInOnePackage() {
+        val outer = zip((1..93).associate { "skills/skill-$it.zip" to skill("skill-$it") })
+        val packages = AltivSkillBundleArchive.collect(outer.inputStream())
+        assertEquals(93, packages!!.size)
+        assertTrue(packages.all { AltivSkillBundleArchive.safeInnerArchive(it.archive) })
+    }
+
     @Test fun singleSkillArchivesStillUseLegacyImporter() {
         assertNull(AltivSkillBundleArchive.collect(skill("altiv-pets").inputStream()))
     }

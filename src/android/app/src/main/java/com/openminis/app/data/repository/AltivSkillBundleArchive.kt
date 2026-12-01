@@ -17,7 +17,7 @@ import java.util.zip.ZipInputStream
 internal object AltivSkillBundleArchive {
     internal data class Item(val fileName: String, val archive: ByteArray)
 
-    private const val MAX_BUNDLED_SKILLS = 80
+    private const val MAX_BUNDLED_SKILLS = 128
     private const val MAX_ENTRY_BYTES = 2 * 1024 * 1024
     private const val MAX_TOTAL_BYTES = 12 * 1024 * 1024
 
@@ -32,7 +32,7 @@ internal object AltivSkillBundleArchive {
                 if (!safePath(name)) throw IllegalArgumentException("Arquivo ZIP contém caminho inválido.")
                 if (!entry.isDirectory && name.endsWith(".zip", ignoreCase = true)) {
                     if (found.size >= MAX_BUNDLED_SKILLS) {
-                        throw IllegalArgumentException("O limite por pacote é de 80 skills.")
+                        throw IllegalArgumentException("O limite por pacote é de $MAX_BUNDLED_SKILLS skills.")
                     }
                     val bytes = ByteArrayOutputStream()
                     val chunk = ByteArray(8192)
