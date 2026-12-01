@@ -1,0 +1,3 @@
+<resources>
+    <string name="altiv_mcp_invalid_scope">O serviço recusou as permissões solicitadas. Confira os escopos desta conexão e tente entrar novamente.</string>
+</resources>

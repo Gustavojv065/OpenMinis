@@ -248,6 +248,7 @@ class MCPOAuthController(
                 return@withContext when (e.callbackError.error) {
                     "access_denied" -> Result.Denied
                     "invalid_client", "unauthorized_client" -> Result.ClientRejected
+                    "invalid_scope" -> Result.Failed(context.getString(R.string.altiv_mcp_invalid_scope))
                     else -> Result.Failed(e.message ?: e.callbackError.error)
                 }
             } finally {

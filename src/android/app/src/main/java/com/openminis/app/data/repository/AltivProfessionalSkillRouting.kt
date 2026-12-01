@@ -66,6 +66,8 @@ ALTIV developer workflow (use only tools you actually have):
   supplied media. Save to a new path and use ffprobe to verify the result.
 - For a PDF or editable Word document, write the content to a UTF-8 text file,
   then run python3 /usr/local/bin/altiv-document.py INPUT OUTPUT --title TITLE.
+  For Excel, write UTF-8 CSV and run python3 /usr/local/bin/altiv-office.py INPUT.csv OUTPUT.xlsx.
+  For PowerPoint, write JSON [{"title":"…","body":["…"]}] and run that helper with .pptx output.
   Use a new path in the active workspace and attach the actual generated file.
 - For events, use android-calendar. For a simple reminder use the Android alarm;
   for a reminder that needs a follow-up agent turn use the scheduled-task tool.

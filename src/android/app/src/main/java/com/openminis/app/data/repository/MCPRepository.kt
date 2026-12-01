@@ -1,5 +1,6 @@
 package com.openminis.app.data.repository
 
+import com.openminis.app.BuildConfig
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
@@ -450,8 +451,9 @@ class MCPRepository(private val context: Context) {
 
         val selected = enabled.take(MAX_MCPS_IN_PROMPT)
 
+        val cli = if (BuildConfig.FLAVOR == "altiv") "altiv-mcp" else "minis-mcp-cli"
         return buildString {
-            append("Available MCP Servers (use minis-mcp-cli to discover and call):\n")
+            append("Available MCP Servers (use $cli to discover and call):\n")
             for (s in selected) {
                 var note = s.note ?: ""
                 if (note.length > MAX_NOTE_LENGTH) note = note.substring(0, MAX_NOTE_LENGTH) + "…"
@@ -460,12 +462,12 @@ class MCPRepository(private val context: Context) {
                 append("\n")
             }
             append("\n")
-            append("To use: run `minis-mcp-cli tools <server>` to see available tools,\n")
-            append("then `minis-mcp-cli call <server> <tool> [args]` to invoke.\n")
+            append("To use: run `$cli tools <server>` to see available tools,\n")
+            append("then `$cli call <server> <tool> [args]` to invoke.\n")
             // [T-mcp-dollar-var-systemprompt-android] Document the $$VAR runtime
             // env placeholder (mirrors iOS 5fa9e6a9). Agent-facing English — not
             // localized; wording must match iOS verbatim.
-            append("When adding or modifying an MCP server config (via minis-mcp-cli add / the UI), use \$\$VARNAME in env/headers/url values as a placeholder resolved at runtime from the system/App environment variables — do not hardcode secrets; reference an existing App environment variable as \$\$NAME.")
+            append("When adding or modifying an MCP server config (via $cli add / the UI), use \$\$VARNAME in env/headers/url values as a placeholder resolved at runtime from the system/App environment variables — do not hardcode secrets; reference an existing App environment variable as \$\$NAME.")
         }
     }
 

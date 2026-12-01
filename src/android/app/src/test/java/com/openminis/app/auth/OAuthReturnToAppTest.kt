@@ -116,4 +116,13 @@ class OAuthReturnToAppTest {
         assertTrue(server.contains("val requestLine = reader.readLine() ?: continue"))
         assertFalse(server.contains("soTimeout"))
     }
+    @org.junit.Test
+    fun altivCallbackUsesAltivNameAndKeepsTheReturnIntent() {
+        val id = "online.altiv.devai"
+        for (page in listOf(OAuthCallbackServer.successPage(id), OAuthCallbackServer.errorPage("invalid_scope", id))) {
+            org.junit.Assert.assertTrue(page.contains("Return to ALTIV DEV AI"))
+            org.junit.Assert.assertTrue(page.contains("intent://oauth/return#Intent;scheme=minis;package=$id;end"))
+            org.junit.Assert.assertFalse(page.contains("Return to Minis"))
+        }
+    }
 }

@@ -1,0 +1,3 @@
+<resources>
+    <string name="altiv_mcp_invalid_scope">The service rejected the requested access permissions. Review the scopes in this connection and try signing in again.</string>
+</resources>

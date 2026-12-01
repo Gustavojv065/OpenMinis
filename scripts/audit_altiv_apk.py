@@ -7,6 +7,7 @@ Does not require Android SDK or third-party packages.
 import argparse
 import re
 import sys
+import tarfile
 import zipfile
 
 EXPECTED_SKILLS = 93
@@ -30,12 +31,23 @@ def audit(path):
             print(f"{'OK' if present else 'MISSING'}: {asset}")
             if not present:
                 errors.append(f"Missing asset: {asset}")
-        for suffix in ("ffmpeg", "ffprobe"):
-            present = any(re.search(r"/(?:usr/bin|bin)/" + suffix + r"$", n)
-                          for n in names)
-            print(f"{'OK' if present else 'MISSING'}: {suffix}")
-            if not present:
-                errors.append(f"Missing media binary: {suffix}")
+        rootfs = next((name for name in (
+            "assets/alpine-minirootfs.tar.gz", "assets/alpine-minirootfs.tar",
+        ) if name in names), None)
+        binaries = set()
+        if rootfs is None:
+            errors.append("Missing Alpine root filesystem")
+        else:
+            with apk.open(rootfs) as archive, tarfile.open(fileobj=archive, mode="r|*") as tar:
+                for member in tar:
+                    name = member.name.removeprefix("./")
+                    if name in {"usr/bin/ffmpeg", "usr/bin/ffprobe", "bin/ffmpeg", "bin/ffprobe"}:
+                        if member.issym() or member.islnk() or (member.isfile() and member.mode & 0o111):
+                            binaries.add(name.rsplit("/", 1)[-1])
+        for name in ("ffmpeg", "ffprobe"):
+            if name not in binaries:
+                errors.append(f"Missing executable in Alpine rootfs: {name}")
+            print(f"{'OK' if name in binaries else 'MISSING'}: {name}")
         # Historical package IDs, licenses and migration paths may still
         # legitimately contain Minis. Never replace them blindly.
         resource_candidates = [n for n in names if n.startswith("res/") and
