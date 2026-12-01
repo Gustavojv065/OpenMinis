@@ -1,6 +1,11 @@
 package com.openminis.app.mcp.oauth
 
 import kotlinx.coroutines.runBlocking
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -125,6 +130,41 @@ class McpOAuthDiscoveryTest {
         // The v2 cache entry keeps the redirect URI and when it was made.
         val rec = MCPOAuthSignInLogic.ClientRecord.fromJson(cache.v2()?.opt("${base()}/as"))
         assertEquals(MCPOAuthSignInLogic.ClientRecord("client-1", redirect, 1_000.0, null), rec)
+    }
+
+    @Test
+    fun `Vercel uses a published client ID without dynamic registration`() {
+        val requests = mutableListOf<String>()
+        val vercel = "https://mcp.vercel.com"
+        val clientId = "https://altiv.online/oauth/vercel.json"
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            assertEquals("GET", request.method)
+            val path = request.url.encodedPath
+            requests.add(path)
+            val body = when (path) {
+                "/.well-known/oauth-protected-resource" ->
+                    """{"resource":"$vercel/","scopes_supported":["openid"],"authorization_servers":["$vercel"]}"""
+                "/.well-known/oauth-authorization-server" ->
+                    """{"issuer":"$vercel","authorization_endpoint":"$vercel/authorize","token_endpoint":"$vercel/token"}"""
+                else -> error("Unexpected request: $path")
+            }
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200)
+                .message("OK").body(body.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val result = runBlocking {
+            MCPOAuthDiscovery(secrets, cache, http, vercelClientMetadataUrl = clientId)
+                .discover(vercel, redirect)
+        }
+
+        assertEquals(clientId, result.config.clientId)
+        assertEquals(redirect, result.config.redirectUri)
+        assertNull(result.clientSecret)
+        assertEquals("$vercel/", result.config.resource)
+        assertEquals("openid", result.config.scopes)
+        assertEquals(result.config, MCPOAuthConfig.fromJson(result.config.toJson()))
+        assertEquals(2, requests.size)
+        assertEquals(0, registrations.get())
     }
 
     @Test

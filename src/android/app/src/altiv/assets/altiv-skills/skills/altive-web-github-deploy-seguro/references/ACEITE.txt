@@ -1,0 +1,10 @@
+CHECKLIST DE ACEITE
+==================
+[ ] Inspecionou arquivos reais e dependências
+[ ] Preservou o projeto anterior
+[ ] Executou build e testes quando aplicáveis
+[ ] Conferiu mobile e desktop ou marcou não testado
+[ ] Conferiu imagens carregadas em vez de confiar em HTTP 200
+[ ] Registrou erros e pendências reais
+[ ] Não usou dados/segredos em frontend ou prints
+[ ] Não reivindicou visão de imagem sem capacidade de visão

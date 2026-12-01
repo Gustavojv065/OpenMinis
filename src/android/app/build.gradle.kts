@@ -49,6 +49,7 @@ android {
         buildConfigField("boolean", "DEV_TOOLS", "false")
         // ALTIV paid service configuration is public/non-secret. Leave empty
         // until a separate dedicated Supabase project has been provisioned.
+        buildConfigField("String", "ALTIV_VERCEL_CLIENT_METADATA_URL", "\"\"")
         buildConfigField("String", "ALTIV_COMMERCIAL_URL", "\"\"")
         buildConfigField("String", "ALTIV_COMMERCIAL_PUBLISHABLE_KEY", "\"\"")
 
@@ -201,6 +202,9 @@ android {
                 .trim().replace("\\", "").replace("\"", "")
             val publishableKey = (System.getenv("ALTIV_COMMERCIAL_PUBLISHABLE_KEY") ?: "")
                 .trim().replace("\\", "").replace("\"", "")
+            val vercelMetadataUrl = System.getenv("ALTIV_VERCEL_CLIENT_METADATA_URL").orEmpty()
+                .trim().replace("\\", "").replace("\"", "")
+            buildConfigField("String", "ALTIV_VERCEL_CLIENT_METADATA_URL", "\"$vercelMetadataUrl\"")
             buildConfigField("String", "ALTIV_COMMERCIAL_URL", "\"$commercialUrl\"")
             buildConfigField("String", "ALTIV_COMMERCIAL_PUBLISHABLE_KEY", "\"$publishableKey\"")
         }

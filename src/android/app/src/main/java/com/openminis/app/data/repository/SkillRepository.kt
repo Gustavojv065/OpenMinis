@@ -244,6 +244,9 @@ class SkillRepository(private val context: Context) {
         runCatching { installSuperpowersSkills() }.onFailure {
             Log.e(TAG, "Superpowers installation failed", it)
         }
+        runCatching { installSkillAssets("altiv-skills/skills") }.onFailure {
+            Log.e(TAG, "ALTIV skill installation failed", it)
+        }
         startReloadWorker()
     }
 
@@ -355,7 +358,7 @@ class SkillRepository(private val context: Context) {
      * (bundled > 7-day recent > most-used), matching iOS SkillStore.
      * Returns null when the session has no enabled skills.
      */
-    fun skillPromptFragment(sessionId: String): String? {
+    fun skillPromptFragment(sessionId: String, request: String = ""): String? {
         val enabled = _skills.value.filter { isEnabledForSession(it.id, sessionId) }
         if (enabled.isEmpty()) return null
 
@@ -368,21 +371,20 @@ class SkillRepository(private val context: Context) {
             hasMore = false
         } else {
             val picked = linkedMapOf<String, Skill>() // preserves insertion order + id dedupe
-            // Priority 1: bundled
-            enabled.filter { it.importSource == ImportSource.BUNDLED }
-                .forEach { picked.putIfAbsent(it.id, it) }
-            // ALTIV: make the most relevant installed development skills visible
-            // first. Only enabled skills are considered; nothing is auto-installed.
-            if (BuildConfig.FLAVOR == "altiv" && picked.size < MAX_SKILLS_IN_PROMPT) {
-                val slots = minOf(8, MAX_SKILLS_IN_PROMPT - picked.size)
+            if (BuildConfig.FLAVOR == "altiv" && request.isNotBlank()) {
+                val terms = AltivProfessionalSkillRouting.terms(request)
                 enabled.asSequence()
-                    .filter { it.id !in picked }
-                    .map { it to AltivProfessionalSkillRouting.priority(it.name, it.description) }
+                    .map { it to AltivProfessionalSkillRouting.relevance(terms, it.name, it.description) }
                     .filter { it.second > 0 }
                     .sortedByDescending { it.second }
-                    .take(slots)
+                    .take(MAX_SKILLS_IN_PROMPT / 2)
                     .forEach { (skill, _) -> picked.putIfAbsent(skill.id, skill) }
             }
+            // Leave space for recently used and imported skills.
+            enabled.asSequence()
+                .filter { it.importSource == ImportSource.BUNDLED && it.id !in picked }
+                .take(minOf(MAX_SKILLS_IN_PROMPT / 2, MAX_SKILLS_IN_PROMPT - picked.size))
+                .forEach { picked.putIfAbsent(it.id, it) }
             // Priority 2: recently updated (within 7 days), up to RECENT_SLOTS more
             val cutoff = System.currentTimeMillis() - RECENT_WINDOW_MS
             val recentLimit = minOf(RECENT_SLOTS, MAX_SKILLS_IN_PROMPT - picked.size).coerceAtLeast(0)
@@ -1380,9 +1382,12 @@ class SkillRepository(private val context: Context) {
         }
     }
 
-    private fun installSuperpowersSkills() {
+    private fun installSuperpowersSkills() = installSkillAssets("superpowers/skills") { folder ->
+        "https://github.com/Gustavojv065/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/$folder"
+    }
+
+    private fun installSkillAssets(root: String, sourceUrl: (String) -> String? = { null }) {
         if (BuildConfig.FLAVOR != "altiv") return
-        val root = "superpowers/skills"
         fun copyResources(assetPath: String, destination: File) {
             val children = context.assets.list(assetPath).orEmpty()
             if (children.isNotEmpty()) {
@@ -1400,7 +1405,7 @@ class SkillRepository(private val context: Context) {
             runCatching {
                 val assetPath = "$root/$folder"
                 val markdown = context.assets.open("$assetPath/SKILL.md").bufferedReader().use { it.readText() }
-                val parsed = parseSkillMd(markdown) ?: error("Invalid Superpowers skill: $folder")
+                val parsed = parseSkillMd(markdown) ?: error("Invalid bundled skill: $assetPath")
                 val id = slugify(parsed.name)
                 if (id.isBlank() || _skills.value.any { it.id == id }) return@runCatching
                 val destination = File(skillsDir, id)
@@ -1408,8 +1413,8 @@ class SkillRepository(private val context: Context) {
                     if (child != "SKILL.md") copyResources("$assetPath/$child", File(destination, child))
                 }
                 add(parsed.name, parsed.description, parsed.body, parsed.version, ImportSource.BUNDLED,
-                    "https://github.com/Gustavojv065/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/$folder")
-            }.onFailure { Log.w(TAG, "Superpowers skill install failed: $folder", it) }
+                    sourceUrl(folder))
+            }.onFailure { Log.w(TAG, "Bundled skill install failed: $root/$folder", it) }
         }
     }
 

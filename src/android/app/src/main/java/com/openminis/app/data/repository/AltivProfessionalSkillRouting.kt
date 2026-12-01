@@ -18,6 +18,24 @@ internal object AltivProfessionalSkillRouting {
         return topics.count { it in title } * 3 + topics.count { it in details }
     }
 
+    private val accents = Regex("\\p{M}+")
+    private val words = Regex("[a-z0-9]+")
+    private val commonWords = setOf(
+        "altiv", "altive", "com", "como", "criar", "para", "quero", "sobre",
+        "uma", "das", "dos", "and", "for", "from", "the", "with",
+    )
+
+    fun terms(text: String): Set<String> {
+        val plain = java.text.Normalizer.normalize(text.lowercase(), java.text.Normalizer.Form.NFD)
+            .replace(accents, "")
+        return words.findAll(plain).map { it.value }
+            .filter { it.length >= 3 && it !in commonWords }
+            .toSet()
+    }
+
+    fun relevance(request: Set<String>, name: String, description: String): Int =
+        terms(name).count { it in request } * 4 + terms(description).count { it in request }
+
     const val GUIDANCE = """
 ALTIV developer workflow (use only tools you actually have):
 - Select the relevant available skills for the user's intent, read their SKILL.md
@@ -30,7 +48,29 @@ ALTIV developer workflow (use only tools you actually have):
   productivity skills rather than defaulting to software development.
   Verify actual image/video generation capability before promising media;
   never substitute a stock photo for requested original generation.
-  Ask before incurring paid provider charges.
+  For image generation and editing, discover configured image-output models
+  with minis-model-use list and follow the selected model's documented inputs.
+  For new AI video or audio, verify the configured provider accepts the operation
+  and validate the returned file before sharing it. Ask before using paid APIs.
+  For text-to-video with HeyGen, use /usr/local/bin/altiv-video.py only with
+  HEYGEN_API_KEY configured and after the user authorizes the generation cost.
+  Write their prompt to a local text file and run: python3 /usr/local/bin/altiv-video.py
+  create --prompt-file FILE --approve-credits. Keep the returned video_id.
+  Use status VIDEO_ID and download VIDEO_ID OUTPUT.mp4 once completed.
+  A pending job can be resumed by video ID; do not re-submit it.
+  For audio files, use a configured speech provider and verify the actual output
+  with ffprobe. Use system speech for playback when no file is requested.
+  Before local editing or PDF generation, run altiv-media-check. On upgraded
+  sandboxes, ask before using altiv-media-check --install to fetch dependencies.
+  Use ffmpeg for local audio/video conversion, clipping, scaling or assembly from
+  supplied media. Save to a new path and use ffprobe to verify the result.
+- For a PDF or editable Word document, write the content to a UTF-8 text file,
+  then run python3 /usr/local/bin/altiv-document.py INPUT OUTPUT --title TITLE.
+  Use a new path in the active workspace and attach the actual generated file.
+- For events, use android-calendar. For a simple reminder use the Android alarm;
+  for a reminder that needs a follow-up agent turn use the scheduled-task tool.
+  Confirm only after the tool reports success. Use Android speech for dictation
+  and android-speak for on-device playback. Use scoped memory for saved notes.
 - For listing GitHub repositories, first execute the installed native helper:
   python3 /usr/local/bin/altiv-workspace.py list
   Use its authenticated paginated result, not search_repositories. If the helper
