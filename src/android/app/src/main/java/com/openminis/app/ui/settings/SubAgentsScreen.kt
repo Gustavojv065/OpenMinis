@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openminis.app.MinisApp
 import com.openminis.app.R
+import com.openminis.app.data.model.AltivSpecialists
 import com.openminis.app.data.model.SubAgentDefinition
 import com.openminis.app.data.model.ThinkingLevel
 import com.openminis.app.data.model.SubAgentLimits
@@ -146,6 +147,7 @@ fun SubAgentsScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
                             name = def.displayName(context),
                             isBuiltIn = def.isBuiltIn,
                             description = def.displayDescription(context),
+                            enabled = def.isBuiltIn || def.enabled,
                             modelLabel = def.modelGroupId?.let { repo.group(it)?.name }
                                 ?: stringResource(R.string.sub_agent_model_auto),
                             onClick = { onOpen(def.id) },
@@ -245,6 +247,7 @@ fun SubAgentDetailScreen(agentId: String, onBack: () -> Unit) {
 
     var name by remember(agentId) { mutableStateOf(original.name) }
     var description by remember(agentId) { mutableStateOf(original.description) }
+    var profileEnabled by remember(agentId) { mutableStateOf(original.enabled) }
     var instructions by remember(agentId) { mutableStateOf(original.instructions) }
     var groupId by remember(agentId) { mutableStateOf(original.modelGroupId) }
     var thinking by remember(agentId) { mutableStateOf(original.thinkingLevelOverride) }
@@ -280,6 +283,7 @@ fun SubAgentDetailScreen(agentId: String, onBack: () -> Unit) {
             original.copy(
                 name = trimmed,
                 description = description.trim(),
+                enabled = profileEnabled,
                 instructions = instructions,
                 modelGroupId = groupId,
                 thinkingLevelOverride = thinking,
@@ -476,7 +480,19 @@ fun SubAgentDetailScreen(agentId: String, onBack: () -> Unit) {
             }
         }
 
-        if (!original.isBuiltIn && !isDraft) {
+        if (AltivSpecialists.contains(original.id)) {
+            SettingsSection {
+                SettingsSwitchRow(
+                    title = stringResource(R.string.altiv_specialist_enabled),
+                    checked = profileEnabled,
+                    onCheckedChange = { profileEnabled = it; persist() },
+                    icon = Icons.Default.Groups,
+                    iconColor = com.openminis.app.ui.chat.HelperAccentStatic,
+                    showDivider = false,
+                )
+            }
+        }
+        if (!original.isBuiltIn && !isDraft && !AltivSpecialists.contains(original.id)) {
             SettingsSection {
                 SettingsValueRow(
                     title = stringResource(R.string.sub_agent_delete),
@@ -549,6 +565,7 @@ private fun SubAgentRosterRow(
     isBuiltIn: Boolean,
     description: String,
     modelLabel: String,
+    enabled: Boolean,
     onClick: () -> Unit,
     showDivider: Boolean,
 ) {
@@ -567,7 +584,7 @@ private fun SubAgentRosterRow(
             )
             Spacer(Modifier.width(12.dp))
             Text(
-                name,
+                if (enabled) name else stringResource(R.string.altiv_specialist_disabled, name),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,

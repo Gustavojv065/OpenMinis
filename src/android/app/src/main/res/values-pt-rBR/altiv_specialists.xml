@@ -1,0 +1,4 @@
+<resources>
+    <string name="altiv_specialist_enabled">Ativar especialista</string>
+    <string name="altiv_specialist_disabled">%1$s (desativado)</string>
+</resources>

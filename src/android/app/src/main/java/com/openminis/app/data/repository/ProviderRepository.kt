@@ -27,6 +27,8 @@ import com.openminis.app.data.model.ProviderInstance
 import com.openminis.app.data.model.ProviderType
 import com.openminis.app.data.model.RoutingStrategy
 import com.openminis.app.data.model.SubAgentDefinition
+import com.openminis.app.BuildConfig
+import com.openminis.app.data.model.AltivSpecialists
 import com.openminis.app.data.model.SubAgentRoster
 import com.openminis.app.logging.AppLogger
 import com.openminis.app.data.model.SystemVoiceIds
@@ -1843,9 +1845,15 @@ class ProviderRepository(private val context: Context) {
      * read — the list is bounded at 10.
      */
     val subAgents: List<SubAgentDefinition>
-        get() = SubAgentRoster.normalize(_config.value.subAgents) { msg ->
-            AppLogger.info(SUB_AGENT_LOG, msg)
+        get() {
+            val normalized = SubAgentRoster.normalize(_config.value.subAgents) { msg ->
+                AppLogger.info(SUB_AGENT_LOG, msg)
+            }
+            return if (BuildConfig.FLAVOR == "altiv") AltivSpecialists.fill(normalized) else normalized
         }
+
+    val activeSubAgents: List<SubAgentDefinition>
+        get() = subAgents.filter { it.isBuiltIn || it.enabled }
 
     /** One definition by id, from the normalized roster. */
     fun subAgent(id: String): SubAgentDefinition? = subAgents.find { it.id == id }
@@ -1885,7 +1893,7 @@ class ProviderRepository(private val context: Context) {
     fun reorderSubAgents(orderedIds: List<String>): Unit = synchronized(configLock) {
         ensureConfigLoaded()
         val config = workingCopy()
-        val byId = config.subAgents.associateBy { it.id }
+        val byId = subAgents.associateBy { it.id }
         val reordered = mutableListOf<SubAgentDefinition>()
         orderedIds.forEach { id -> byId[id]?.let { reordered.add(it) } }
         config.subAgents.forEach { if (it.id !in orderedIds) reordered.add(it) }

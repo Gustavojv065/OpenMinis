@@ -38,6 +38,7 @@ data class HelperConfig(
      * to the child's system prompt. Empty = nothing appended.
      */
     val agentInstructions: String = "",
+    val agentDefinitionId: String? = null,
 )
 
 data class DelegateTaskArgs(
@@ -397,7 +398,11 @@ object HelperRunner {
             }
             lines.add("- ${def.name} — $desc Model: $model.")
         }
-        lines.add("Prefer a specific sub agent when its description matches; otherwise use the general one.")
+        if (roster.any { com.openminis.app.data.model.AltivSpecialists.contains(it.id) }) {
+            lines.add(com.openminis.app.data.model.AltivSpecialists.ROUTING.trimIndent())
+        } else {
+            lines.add("Prefer a specific sub agent when its description matches; otherwise use the general one.")
+        }
         return lines.joinToString("\n") + "\n"
     }
 
