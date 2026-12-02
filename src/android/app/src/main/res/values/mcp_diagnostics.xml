@@ -1,3 +1,5 @@
 <resources>
     <string name="altiv_mcp_invalid_scope">The service rejected the requested access permissions. Review the scopes in this connection and try signing in again.</string>
+    <string name="altiv_vercel_client_metadata_missing">This ALTIV DEV AI build is missing Vercel login setup. Install a build with Vercel sign-in configured.</string>
+    <string name="altiv_vercel_client_metadata_invalid">The public Vercel login document is unavailable or does not match this build. Ask ALTIV support to check the OAuth configuration.</string>
 </resources>

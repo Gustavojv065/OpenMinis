@@ -69,6 +69,13 @@ ambiente Gradle. O endereço público vira o `client_id` OAuth para
 `https://mcp.vercel.com`, com autorização no navegador, PKCE e callback
 local. A variável contém um endereço público e pode ser inspecionada no APK.
 
+Antes de compilar um APK para teste da Vercel, abra a URL em uma sessão sem
+login. Ela deve devolver HTTP 200 e JSON público com o `client_id` igual à
+URL, `redirect_uris` contendo `http://localhost:54546/callback` e
+`token_endpoint_auth_method` igual a `none`. Uma página HTML do site ou
+um 404 não serve. O APK ALTIV verifica o documento antes de abrir a
+autorização da Vercel. Essa verificação não substitui o login no aparelho.
+
 Para homologar, conecte a Vercel no Android, aprove uma equipe de teste,
 reabra o app, liste os projetos autorizados e revogue a conexão. Verifique
 também que integrações MCP que usam registro dinâmico continuam funcionando.

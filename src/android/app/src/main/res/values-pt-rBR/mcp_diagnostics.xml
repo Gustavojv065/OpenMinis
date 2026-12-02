@@ -1,3 +1,5 @@
 <resources>
     <string name="altiv_mcp_invalid_scope">O serviço recusou as permissões solicitadas. Confira os escopos desta conexão e tente entrar novamente.</string>
+    <string name="altiv_vercel_client_metadata_missing">Esta versão do ALTIV DEV AI não tem o login da Vercel configurado. Instale uma versão com essa conexão habilitada.</string>
+    <string name="altiv_vercel_client_metadata_invalid">O documento público de login da Vercel está indisponível ou não corresponde a esta versão. Peça ao suporte ALTIV para verificar a configuração do OAuth.</string>
 </resources>

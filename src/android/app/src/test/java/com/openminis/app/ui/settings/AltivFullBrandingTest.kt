@@ -49,6 +49,27 @@ class AltivFullBrandingTest {
         }
     }
 
+    @Test fun altivSettingsAndRemindersUseTheCurrentProductName() {
+        val copy = listOf(
+            "perm_allow_minis_config",
+            "perm_minis_config_desc",
+            "settings_shared_folders_subtitle",
+            "settings_mount_external_folders_subtitle",
+            "mount_folders_info_banner",
+            "mount_add_name_hint",
+        )
+        for (locale in listOf("values", "values-pt-rBR")) {
+            val xml = appFile("src/altiv/res/$locale/strings.xml")
+            for (key in copy) {
+                val value = xml.substringAfter("name=\"$key\">", "").substringBefore("</string>")
+                assertTrue("$locale/$key", value.contains("ALTIV DEV AI"))
+                assertFalse("$locale/$key", value.contains("ALTIVE"))
+            }
+        }
+        assertTrue(appFile("src/altiv/res/values/strings.xml")
+            .contains("""name="scheduled_task_trigger_readonly_note">Scheduled by ALTIV DEV AI."""))
+    }
+
     @Test fun originalMinisStillHasOwnIdentityAndTechnicalPathsRemainIntact() {
         val original = appFile("src/main/res/values/strings.xml")
         assertTrue(original.contains("""name="app_name">Minis</string>"""))
