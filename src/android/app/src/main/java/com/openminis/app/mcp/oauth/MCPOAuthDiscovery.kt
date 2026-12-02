@@ -99,16 +99,20 @@ class MCPOAuthDiscovery(
                 ?: throw McpDiscoveryException(McpDiscoveryException.Kind.BAD_SERVER_URL)
 
             // 1. Unauthenticated probe. A 401 is the EXPECTED answer here.
-            AppLogger.info(TAG, "[DCR] probing $mcpUrl")
+            AppLogger.info(TAG, "[OAuth] discovering MCP metadata for host=${mcpUrl.host}")
             val vercel = mcpUrl.isHttps && mcpUrl.host == "mcp.vercel.com" && mcpUrl.port == 443
-            val resourceMetaUrl = if (vercel && vercelClientMetadataUrl.isNotBlank()) {
-                mcpUrl.resolve("/.well-known/oauth-protected-resource").toString()
+            if (vercel && vercelClientMetadataUrl.isBlank()) {
+                throw McpDiscoveryException(McpDiscoveryException.Kind.CLIENT_METADATA_REQUIRED)
+            }
+            val challenge = if (vercel) {
+                ResourceChallenge(mcpUrl.newBuilder().encodedPath("/.well-known/oauth-protected-resource")
+                    .query(null).fragment(null).build().toString(), null)
             } else {
                 probeForResourceMetadata(mcpUrl.toString())
             }
 
             // 2. RFC 9728 -> authorization_servers[]
-            val resourceMeta = getJson(resourceMetaUrl, "protected-resource")
+            val resourceMeta = getJson(challenge.metadataUrl, "protected-resource")
             val servers = resourceMeta.optJSONArray("authorization_servers")
             val asBase = servers?.optString(0, "").orEmpty()
             if (asBase.isEmpty()) throw McpDiscoveryException(McpDiscoveryException.Kind.NO_AUTHORIZATION_SERVER)
@@ -133,11 +137,13 @@ class MCPOAuthDiscovery(
                 }
             }
 
-            val scopes = meta.optJSONArray("scopes_supported")
-                ?.let { arr -> (0 until arr.length()).mapNotNull { arr.optString(it).ifEmpty { null } } }
-                ?.takeIf { it.isNotEmpty() }
+            val scopes = challenge.scope ?: resourceMeta.optJSONArray("scopes_supported")
+                ?.let { arr -> (0 until arr.length()).map { arr.optString(it) } }
+                ?.filter { it.isNotBlank() }
+                ?.distinct()
                 ?.joinToString(" ")
-            if (vercel && vercelClientMetadataUrl.isNotBlank()) {
+                ?.ifBlank { null }
+            if (vercel) {
                 val clientId = vercelClientMetadataUrl.toHttpUrlOrNull()
                 if (clientId == null || !clientId.isHttps || clientId.fragment != null ||
                     clientId.username.isNotEmpty() || clientId.password.isNotEmpty() ||
@@ -152,18 +158,13 @@ class MCPOAuthDiscovery(
                 ) {
                     throw McpDiscoveryException(McpDiscoveryException.Kind.METADATA_INCOMPLETE)
                 }
-                val resourceScopes = resourceMeta.optJSONArray("scopes_supported")
-                val requestedScopes = resourceScopes?.let { listed ->
-                    (0 until listed.length()).mapNotNull { listed.optString(it).ifBlank { null } }
-                        .joinToString(" ").ifBlank { null }
-                }
                 return@withContext Outcome(
                     config = MCPOAuthConfig(
                         mode = MCPOAuthConfig.MODE_DYNAMIC,
                         clientId = vercelClientMetadataUrl,
                         authorizationEndpoint = authEndpoint,
                         tokenEndpoint = tokenEndpoint,
-                        scopes = requestedScopes,
+                        scopes = scopes,
                         redirectUri = redirectUri,
                         resource = resourceMeta.getString("resource"),
                     ),
@@ -210,6 +211,10 @@ class MCPOAuthDiscovery(
                     if (cached != null) {
                         AppLogger.info(TAG, "[DCR] not reusing the cached client for issuer=$issuer: ${decision.reason}")
                     }
+                    val authorizationHost = authEndpoint.toHttpUrlOrNull()?.host
+                    val redirect = redirectUri.toHttpUrlOrNull()?.let { "${it.host}:${it.port}${it.encodedPath}" }
+                    val safeScopes = scopes.orEmpty().takeIf { it.matches(Regex("[A-Za-z0-9:_ .-]{0,256}")) }
+                    AppLogger.info(TAG, "[OAuth] method=DCR authorizationHost=$authorizationHost redirect=$redirect scopes=$safeScopes")
                     val made = register(registration, redirectUri)
                     clientId = made.clientId
                     clientSecret = made.clientSecret
@@ -243,7 +248,9 @@ class MCPOAuthDiscovery(
     /** Send an unauthenticated request and read the challenge. Falls back to
      *  the well-known path when a server 401s without the header - some omit
      *  it although RFC 9728 §5.1 says MUST. */
-    private fun probeForResourceMetadata(mcpUrl: String): String {
+    private data class ResourceChallenge(val metadataUrl: String, val scope: String?)
+
+    private fun probeForResourceMetadata(mcpUrl: String): ResourceChallenge {
         val req = Request.Builder()
             .url(mcpUrl)
             .post(PROBE_BODY.toRequestBody(JSON))
@@ -255,14 +262,20 @@ class MCPOAuthDiscovery(
             throw McpDiscoveryException(McpDiscoveryException.Kind.NETWORK, e.message ?: e.javaClass.simpleName)
         }
         if (status != 401 && status != 403) throw McpDiscoveryException(McpDiscoveryException.Kind.NOT_PROTECTED)
-        resourceMetadataUrl(header)?.let { return it }
+        val bearer = header.takeIf { it.trimStart().startsWith("Bearer ", ignoreCase = true) }
+        val scope = bearer?.let {
+            Regex("(?:^|[,\\s])scope=\"([^\"]*)\"", RegexOption.IGNORE_CASE)
+                .find(it)?.groupValues?.get(1)?.trim()?.ifBlank { null }
+        }
+        bearer?.let(::resourceMetadataUrl)?.let { return ResourceChallenge(it, scope) }
         AppLogger.info(TAG, "[DCR] $status without a usable WWW-Authenticate - trying the well-known path")
         val url = mcpUrl.toHttpUrlOrNull()
             ?: throw McpDiscoveryException(McpDiscoveryException.Kind.BAD_SERVER_URL)
-        return url.newBuilder()
+        val metadata = url.newBuilder()
             .encodedPath("/.well-known/oauth-protected-resource")
             .query(null).fragment(null)
             .build().toString()
+        return ResourceChallenge(metadata, scope)
     }
 
     /** RFC 8414 path first, OIDC discovery second. */
@@ -314,6 +327,8 @@ class MCPOAuthDiscovery(
             // The server's own error is actionable ("invalid_redirect_uri");
             // "registration failed" is not.
             val obj = runCatching { JSONObject(text) }.getOrNull()
+            val errorType = obj?.optString("error")?.takeIf { it.matches(Regex("[a-zA-Z0-9_-]{1,64}")) }
+            AppLogger.warning(TAG, "[OAuth] method=DCR status=$status errorType=$errorType")
             val detail = obj?.optString("error_description", "")?.ifEmpty { null }
                 ?: obj?.optString("error", "")?.ifEmpty { null }
             throw McpDiscoveryException(McpDiscoveryException.Kind.REGISTRATION_REJECTED, detail, status)
@@ -397,6 +412,7 @@ class McpDiscoveryException(
     enum class Kind {
         /** The documented fallback: no automatic registration (detail = issuer). */
         DCR_UNSUPPORTED,
+        CLIENT_METADATA_REQUIRED,
         NOT_PROTECTED,
         BAD_SERVER_URL,
         NO_AUTHORIZATION_SERVER,

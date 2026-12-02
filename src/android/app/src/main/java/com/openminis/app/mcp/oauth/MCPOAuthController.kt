@@ -365,7 +365,7 @@ class MCPOAuthController(
             val outcome = try {
                 discovery.discover(serverUrl, DEFAULT_REDIRECT_URI, forceRegister)
             } catch (e: McpDiscoveryException) {
-                AppLogger.info(TAG, "[SignIn] '$server' discovery ended: ${e.message}")
+                AppLogger.info(TAG, "[SignIn] '$server' discovery ended: kind=${e.kind} status=${e.status}")
                 return SignInOutcome.DiscoveryFailed(e)
             } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                 throw e
