@@ -13,6 +13,7 @@ on:
       - 'deps/**'
       - 'scripts/prepare_android_sandbox.sh'
       - 'scripts/altiv_release_gate.py'
+      - 'scripts/audit_altiv_apk.py'
       - 'scripts/tests/test_altive_photo_search.py'
       - 'scripts/tests/test_altiv_github_edit.py'
       - 'scripts/tests/test_altiv_workspace.py'
@@ -23,6 +24,7 @@ on:
       - 'deps/**'
       - 'scripts/prepare_android_sandbox.sh'
       - 'scripts/altiv_release_gate.py'
+      - 'scripts/audit_altiv_apk.py'
       - 'scripts/tests/test_altive_photo_search.py'
   workflow_dispatch:
 
@@ -236,6 +238,7 @@ jobs:
             if ./gradlew --no-daemon :app:testAltivDebugUnitTest \
             --tests 'com.openminis.app.mcp.MCPQuickConnectCatalogTest' \
             --tests 'com.openminis.app.mcp.oauth.McpOAuthDiscoveryTest' \
+            --tests 'com.openminis.app.auth.OAuthReturnToAppTest' \
             --tests 'com.openminis.app.provider.ImageEditRoutingMatrixTest' \
             --tests 'com.openminis.app.sandbox.offload.ModelUseNoMediaFailsTest' \
             --tests 'com.openminis.app.sandbox.offload.CalendarDateParsingTest' \
@@ -395,6 +398,9 @@ jobs:
           grep -Fxq 'assets/default_mount/usr/local/bin/altiv-video.py' "$RUNNER_TEMP/apk-files.txt"
           grep -Fxq 'assets/default_mount/usr/local/bin/altiv-media-check' "$RUNNER_TEMP/apk-files.txt"
           echo "Verified Alpine rootfs and core programming tools in APK: $ROOTFS_ENTRY"
+          grep -Fxq 'assets/default_mount/usr/local/bin/altiv-office.py' "$RUNNER_TEMP/apk-files.txt"
+          grep -Fxq 'assets/default_mount/usr/local/bin/altiv-mcp' "$RUNNER_TEMP/apk-files.txt"
+          python3 scripts/audit_altiv_apk.py "$APK"
           sha256sum "$APK" > "$APK.sha256"
           ls -lh "$APK" "$APK.sha256"
 

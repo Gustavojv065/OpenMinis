@@ -1,0 +1,5 @@
+<resources>
+    <string name="altiv_mcp_invalid_scope">The service rejected the requested access permissions. Review the scopes in this connection and try signing in again.</string>
+    <string name="mcp_client_metadata_required">This connection requires a published OAuth client metadata document. This build has no document URL configured.</string>
+    <string name="mcp_registration_forbidden">The service denied automatic registration (HTTP 403). Check which clients and login methods the service supports.</string>
+</resources>

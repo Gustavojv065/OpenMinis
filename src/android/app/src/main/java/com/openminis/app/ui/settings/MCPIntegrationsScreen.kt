@@ -1517,6 +1517,7 @@ private fun MCPFormTab(
  */
 internal fun mcpDiscoveryMessage(context: android.content.Context, e: McpDiscoveryException): String =
     when (e.kind) {
+        McpDiscoveryException.Kind.CLIENT_METADATA_REQUIRED -> context.getString(R.string.mcp_client_metadata_required)
         McpDiscoveryException.Kind.DCR_UNSUPPORTED -> context.getString(R.string.mcp_signin_manual_fallback)
         McpDiscoveryException.Kind.NOT_PROTECTED -> context.getString(R.string.mcp_dcr_not_protected)
         McpDiscoveryException.Kind.BAD_SERVER_URL -> context.getString(R.string.mcp_dcr_bad_server_url)
@@ -1528,7 +1529,8 @@ internal fun mcpDiscoveryMessage(context: android.content.Context, e: McpDiscove
         McpDiscoveryException.Kind.BAD_REGISTRATION_ENDPOINT -> context.getString(R.string.mcp_dcr_bad_registration_endpoint)
         // The server's own words are actionable ("invalid_redirect_uri").
         McpDiscoveryException.Kind.REGISTRATION_REJECTED ->
-            e.detail ?: context.getString(R.string.mcp_dcr_registration_refused, e.status)
+            if (e.status == 403) context.getString(R.string.mcp_registration_forbidden)
+            else context.getString(R.string.mcp_dcr_registration_refused, e.status)
         McpDiscoveryException.Kind.REGISTRATION_UNREADABLE -> context.getString(R.string.mcp_dcr_registration_unreadable)
         McpDiscoveryException.Kind.HTTP_STATUS -> context.getString(R.string.mcp_dcr_http_status, e.detail.orEmpty(), e.status)
         McpDiscoveryException.Kind.UNREADABLE -> context.getString(R.string.mcp_dcr_unreadable, e.detail.orEmpty())

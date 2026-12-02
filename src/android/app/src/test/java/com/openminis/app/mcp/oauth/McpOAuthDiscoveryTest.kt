@@ -35,6 +35,8 @@ class McpOAuthDiscoveryTest {
 
     // Knobs a test turns before it runs discovery.
     private var withHeader = true
+    private var challengeScope = ""
+    private var resourceScope = ""
     private var protectedStatus = 401
     private var withRegistration = true
     private var pkceMethods: List<String>? = listOf("S256")
@@ -56,11 +58,11 @@ class McpOAuthDiscoveryTest {
                 return when {
                     path == "/mcp" -> MockResponse().setResponseCode(protectedStatus).apply {
                         if (withHeader) {
-                            setHeader("WWW-Authenticate", """Bearer realm="x", resource_metadata="${base()}/prm"""")
+                            setHeader("WWW-Authenticate", """Bearer realm="x", resource_metadata="${base()}/prm"""" + challengeScope)
                         }
                     }
                     path == "/prm" || path == "/.well-known/oauth-protected-resource" ->
-                        json("""{"resource":"${base()}/mcp","authorization_servers":["${base()}/as"]}""")
+                        json("""{"resource":"${base()}/mcp","authorization_servers":["${base()}/as"]$resourceScope}""")
                     path == "/as/.well-known/oauth-authorization-server" -> {
                         val meta = JSONObject()
                             .put("issuer", "${base()}/as")
@@ -112,7 +114,7 @@ class McpOAuthDiscoveryTest {
         assertEquals("dynamic", first.config.mode)
         assertEquals("${base()}/as/authorize", first.config.authorizationEndpoint)
         assertEquals("${base()}/as/token", first.config.tokenEndpoint)
-        assertEquals("read write", first.config.scopes)
+        assertNull(first.config.scopes) // Issuer-wide scopes are not requested automatically.
         assertEquals(redirect, first.config.redirectUri)
         assertEquals("${base()}/as", first.issuer)
         assertFalse(first.reusedCachedClient)
@@ -248,6 +250,33 @@ class McpOAuthDiscoveryTest {
         assertEquals(McpDiscoveryException.Kind.REGISTRATION_REJECTED, rejected.kind)
         assertEquals("loopback not allowed", rejected.detail)
         assertEquals(400, rejected.status)
+    }
+
+    @Test
+    fun `request scopes come from the MCP resource or its challenge`() {
+        resourceScope = ""","scopes_supported":["resource:read","resource:read"]"""
+        assertEquals("resource:read", discover().config.scopes)
+        challengeScope = """, scope="resource:files resource:read""""
+        assertEquals("resource:files resource:read", discover().config.scopes)
+    }
+
+    @Test
+    fun `403 registration does not create a cached client`() {
+        registerStatus = 403
+        registerBody = { """{"error":"access_denied"}""" }
+        val error = kindOf { discover() }
+        assertEquals(McpDiscoveryException.Kind.REGISTRATION_REJECTED, error.kind)
+        assertEquals(403, error.status)
+        assertNull(cache.v2())
+    }
+
+    @Test
+    fun `Vercel without a published client URL ends before registration`() {
+        val error = kindOf {
+            runBlocking { discovery().discover("https://mcp.vercel.com", redirect) }
+        }
+        assertEquals(McpDiscoveryException.Kind.CLIENT_METADATA_REQUIRED, error.kind)
+        assertEquals(0, registrations.get())
     }
 
     @Test
