@@ -143,6 +143,8 @@ class McpOAuthDiscoveryTest {
             val path = request.url.encodedPath
             requests.add(path)
             val body = when (path) {
+                "/oauth/vercel.json" ->
+                    """{"client_id":"$clientId","redirect_uris":["$redirect"],"token_endpoint_auth_method":"none"}"""
                 "/.well-known/oauth-protected-resource" ->
                     """{"resource":"$vercel/","scopes_supported":["openid"],"authorization_servers":["$vercel"]}"""
                 "/.well-known/oauth-authorization-server" ->
@@ -163,8 +165,44 @@ class McpOAuthDiscoveryTest {
         assertEquals("$vercel/", result.config.resource)
         assertEquals("openid", result.config.scopes)
         assertEquals(result.config, MCPOAuthConfig.fromJson(result.config.toJson()))
-        assertEquals(2, requests.size)
+        assertEquals(listOf("/oauth/vercel.json", "/.well-known/oauth-protected-resource",
+            "/.well-known/oauth-authorization-server"), requests)
         assertEquals(0, registrations.get())
+    }
+
+    @Test
+    fun `ALTIV Vercel discovery reports missing build configuration without a network call`() {
+        val http = OkHttpClient.Builder().addInterceptor { error("unexpected request") }.build()
+        val error = kindOf {
+            runBlocking {
+                MCPOAuthDiscovery(secrets, cache, http, requireVercelClientMetadata = true)
+                    .discover("https://mcp.vercel.com", redirect)
+            }
+        }
+        assertEquals(McpDiscoveryException.Kind.VERCEL_CLIENT_METADATA_MISSING, error.kind)
+    }
+
+    @Test
+    fun `Vercel discovery stops before authorization when the client document is missing or mismatched`() {
+        val clientId = "https://altiv.online/oauth/vercel.json"
+        for ((status, body) in listOf(
+            404 to "<html>Not found</html>",
+            200 to """{"client_id":"$clientId","redirect_uris":["http://localhost:1234/callback"],"token_endpoint_auth_method":"none"}""",
+        )) {
+            val http = OkHttpClient.Builder().addInterceptor { chain ->
+                val request = chain.request()
+                assertEquals(clientId, request.url.toString())
+                Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(status)
+                    .message("Test").body(body.toResponseBody("application/json".toMediaType())).build()
+            }.build()
+            val error = kindOf {
+                runBlocking {
+                    MCPOAuthDiscovery(secrets, cache, http, vercelClientMetadataUrl = clientId)
+                        .discover("https://mcp.vercel.com", redirect)
+                }
+            }
+            assertEquals(McpDiscoveryException.Kind.VERCEL_CLIENT_METADATA_INVALID, error.kind)
+        }
     }
 
     @Test

@@ -1518,6 +1518,10 @@ private fun MCPFormTab(
 internal fun mcpDiscoveryMessage(context: android.content.Context, e: McpDiscoveryException): String =
     when (e.kind) {
         McpDiscoveryException.Kind.DCR_UNSUPPORTED -> context.getString(R.string.mcp_signin_manual_fallback)
+        McpDiscoveryException.Kind.VERCEL_CLIENT_METADATA_MISSING ->
+            context.getString(R.string.altiv_vercel_client_metadata_missing)
+        McpDiscoveryException.Kind.VERCEL_CLIENT_METADATA_INVALID ->
+            context.getString(R.string.altiv_vercel_client_metadata_invalid)
         McpDiscoveryException.Kind.NOT_PROTECTED -> context.getString(R.string.mcp_dcr_not_protected)
         McpDiscoveryException.Kind.BAD_SERVER_URL -> context.getString(R.string.mcp_dcr_bad_server_url)
         McpDiscoveryException.Kind.NO_AUTHORIZATION_SERVER -> context.getString(R.string.mcp_dcr_no_auth_server)

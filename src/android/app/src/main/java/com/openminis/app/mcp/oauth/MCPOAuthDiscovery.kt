@@ -37,6 +37,7 @@ class MCPOAuthDiscovery(
     private val now: () -> Double = { System.currentTimeMillis() / 1000.0 },
     private val clientName: String = "Minis",
     private val vercelClientMetadataUrl: String = "",
+    private val requireVercelClientMetadata: Boolean = false,
 ) {
 
     /** What a discovery attempt produced. */
@@ -101,7 +102,13 @@ class MCPOAuthDiscovery(
             // 1. Unauthenticated probe. A 401 is the EXPECTED answer here.
             AppLogger.info(TAG, "[DCR] probing $mcpUrl")
             val vercel = mcpUrl.isHttps && mcpUrl.host == "mcp.vercel.com" && mcpUrl.port == 443
-            val resourceMetaUrl = if (vercel && vercelClientMetadataUrl.isNotBlank()) {
+            if (vercel && requireVercelClientMetadata && vercelClientMetadataUrl.isBlank()) {
+                throw McpDiscoveryException(McpDiscoveryException.Kind.VERCEL_CLIENT_METADATA_MISSING)
+            }
+            val vercelClient = if (vercel && vercelClientMetadataUrl.isNotBlank()) {
+                validatedVercelClient(redirectUri)
+            } else null
+            val resourceMetaUrl = if (vercelClient != null) {
                 mcpUrl.resolve("/.well-known/oauth-protected-resource").toString()
             } else {
                 probeForResourceMetadata(mcpUrl.toString())
@@ -137,11 +144,8 @@ class MCPOAuthDiscovery(
                 ?.let { arr -> (0 until arr.length()).mapNotNull { arr.optString(it).ifEmpty { null } } }
                 ?.takeIf { it.isNotEmpty() }
                 ?.joinToString(" ")
-            if (vercel && vercelClientMetadataUrl.isNotBlank()) {
-                val clientId = vercelClientMetadataUrl.toHttpUrlOrNull()
-                if (clientId == null || !clientId.isHttps || clientId.fragment != null ||
-                    clientId.username.isNotEmpty() || clientId.password.isNotEmpty() ||
-                    authEndpoint.toHttpUrlOrNull()?.isHttps != true ||
+            if (vercelClient != null) {
+                if (authEndpoint.toHttpUrlOrNull()?.isHttps != true ||
                     tokenEndpoint.toHttpUrlOrNull()?.isHttps != true
                 ) {
                     throw McpDiscoveryException(McpDiscoveryException.Kind.METADATA_INCOMPLETE)
@@ -160,7 +164,7 @@ class MCPOAuthDiscovery(
                 return@withContext Outcome(
                     config = MCPOAuthConfig(
                         mode = MCPOAuthConfig.MODE_DYNAMIC,
-                        clientId = vercelClientMetadataUrl,
+                        clientId = vercelClient,
                         authorizationEndpoint = authEndpoint,
                         tokenEndpoint = tokenEndpoint,
                         scopes = requestedScopes,
@@ -329,6 +333,33 @@ class MCPOAuthDiscovery(
         )
     }
 
+    /** Only the ALTIV build's configured, public client document is requested here.
+     * Validate before opening the consent screen; a 404 or SPA fallback cannot identify the APK. */
+    private fun validatedVercelClient(redirectUri: String): String {
+        val configured = vercelClientMetadataUrl
+        val client = configured.toHttpUrlOrNull()
+        val invalid = McpDiscoveryException.Kind.VERCEL_CLIENT_METADATA_INVALID
+        if (client == null || !client.isHttps || client.encodedPath == "/" ||
+            client.fragment != null || client.username.isNotEmpty() || client.password.isNotEmpty()
+        ) {
+            throw McpDiscoveryException(invalid)
+        }
+        val document = try {
+            getJson(configured, "vercel-client-metadata")
+        } catch (e: McpDiscoveryException) {
+            if (e.kind == McpDiscoveryException.Kind.NETWORK) throw e
+            throw McpDiscoveryException(invalid, status = e.status)
+        }
+        val redirects = document.optJSONArray("redirect_uris")
+        if (document.optString("client_id") != configured ||
+            document.optString("token_endpoint_auth_method") != "none" ||
+            redirects == null || (0 until redirects.length()).none { redirects.optString(it) == redirectUri }
+        ) {
+            throw McpDiscoveryException(invalid)
+        }
+        return configured
+    }
+
     private fun getJson(url: String, label: String): JSONObject {
         val req = Request.Builder().url(url).get().header("Accept", "application/json").build()
         val (status, text) = try {
@@ -397,6 +428,8 @@ class McpDiscoveryException(
     enum class Kind {
         /** The documented fallback: no automatic registration (detail = issuer). */
         DCR_UNSUPPORTED,
+        VERCEL_CLIENT_METADATA_MISSING,
+        VERCEL_CLIENT_METADATA_INVALID,
         NOT_PROTECTED,
         BAD_SERVER_URL,
         NO_AUTHORIZATION_SERVER,

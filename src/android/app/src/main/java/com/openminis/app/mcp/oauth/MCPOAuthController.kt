@@ -75,6 +75,7 @@ class MCPOAuthController(
         secrets, dcrCache, http,
         clientName = context.getString(R.string.app_name),
         vercelClientMetadataUrl = BuildConfig.ALTIV_VERCEL_CLIENT_METADATA_URL,
+        requireVercelClientMetadata = BuildConfig.FLAVOR == "altiv",
     )
 
     /** How an authorization ended. Every case but [Success] leaves the tokens

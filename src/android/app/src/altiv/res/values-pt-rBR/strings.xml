@@ -71,13 +71,13 @@
 
     <!-- ALTIVE user-facing labels. Internal /var/minis and *.minisbak paths
          remain unchanged for backup/workspace compatibility. -->
-    <string name="perm_allow_minis_config">Permitir configuração pelo agente ALTIVE</string>
-    <string name="perm_minis_config_desc">Quando desativado, o ALTIVE DEV AI não pode consultar ou modificar as configurações do aplicativo. O histórico de alterações continua disponível em Registros.</string>
-    <string name="settings_shared_folders_subtitle">Explore arquivos compartilhados, skills e memória ALTIVE</string>
-    <string name="settings_mount_external_folders_subtitle">Disponibilize pastas escolhidas no ambiente Linux do ALTIVE</string>
+    <string name="perm_allow_minis_config">Permitir configuração pelo agente ALTIV DEV AI</string>
+    <string name="perm_minis_config_desc">Quando desativado, o ALTIV DEV AI não pode consultar ou modificar as configurações do aplicativo. O histórico de alterações continua disponível em Registros.</string>
+    <string name="settings_shared_folders_subtitle">Explore arquivos compartilhados, skills e memória ALTIV DEV AI</string>
+    <string name="settings_mount_external_folders_subtitle">Disponibilize pastas escolhidas no ambiente Linux do ALTIV DEV AI</string>
     <string name="backup_choose_file_footer">Selecione um arquivo de backup compatível, do dispositivo ou de uma nuvem conectada.</string>
     <string name="restore_browse_footer">Procurando backups compatíveis nesta pasta do servidor.</string>
-    <string name="mount_folders_info_banner">Pastas selecionadas ficam disponíveis no ambiente Linux do ALTIVE. Você pode vincular até 10 pastas.</string>
-    <string name="mount_add_name_hint">Nome usado para esta pasta no ambiente Linux do ALTIVE</string>
+    <string name="mount_folders_info_banner">Pastas selecionadas ficam disponíveis no ambiente Linux do ALTIV DEV AI. Você pode vincular até 10 pastas.</string>
+    <string name="mount_add_name_hint">Nome usado para esta pasta no ambiente Linux do ALTIV DEV AI</string>
 
 </resources>
