@@ -10,7 +10,7 @@ class ApiProviderTemplateTest {
     @Test
     fun `all shortcuts are unique, HTTPS, and versioned`() {
         val templates = ApiProviderTemplate.all
-        assertEquals(13, templates.size)
+        assertEquals(14, templates.size)
         assertEquals(templates.size, templates.map { it.id }.toSet().size)
         assertEquals(templates.size, templates.map { it.name }.toSet().size)
         assertTrue(templates.all { it.baseURL.startsWith("https://") })
@@ -21,6 +21,8 @@ class ApiProviderTemplateTest {
 
     @Test
     fun `custom endpoints do not get duplicate v1 suffixes`() {
+        assertEquals("https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+            ApiProviderTemplate.all.first { it.id == "qwen" }.baseURL)
         assertEquals("https://integrate.api.nvidia.com/v1",
             ApiProviderTemplate.all.first { it.id == "nvidia" }.baseURL)
         assertEquals("https://api.minimax.io/v1",
