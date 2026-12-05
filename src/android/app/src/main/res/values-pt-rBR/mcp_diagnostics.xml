@@ -2,4 +2,5 @@
     <string name="altiv_mcp_invalid_scope">O serviço recusou as permissões solicitadas. Confira os escopos desta conexão e tente entrar novamente.</string>
     <string name="mcp_client_metadata_required">Esta conexão exige um documento público de identificação OAuth do aplicativo. A URL do documento ainda não foi configurada nesta versão.</string>
     <string name="mcp_registration_forbidden">O serviço recusou o registro automático (HTTP 403). Confira quais clientes e métodos de login o serviço aceita.</string>
+    <string name="mcp_figma_client_approval_required">O Figma recusou o registro automático (HTTP 403). O MCP remoto só aceita clientes do catálogo do Figma. O ALTIV precisa ser aprovado pelo Figma.</string>
 </resources>

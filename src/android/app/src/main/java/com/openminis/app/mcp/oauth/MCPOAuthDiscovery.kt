@@ -4,6 +4,7 @@ package com.openminis.app.mcp.oauth
 import com.openminis.app.logging.AppLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -105,14 +106,13 @@ class MCPOAuthDiscovery(
                 throw McpDiscoveryException(McpDiscoveryException.Kind.CLIENT_METADATA_REQUIRED)
             }
             val challenge = if (vercel) {
-                ResourceChallenge(mcpUrl.newBuilder().encodedPath("/.well-known/oauth-protected-resource")
-                    .query(null).fragment(null).build().toString(), null)
+                ResourceChallenge(scope = null)
             } else {
                 probeForResourceMetadata(mcpUrl.toString())
             }
 
             // 2. RFC 9728 -> authorization_servers[]
-            val resourceMeta = getJson(challenge.metadataUrl, "protected-resource")
+            val resourceMeta = fetchResourceMetadata(mcpUrl, challenge.metadataUrl)
             val servers = resourceMeta.optJSONArray("authorization_servers")
             val asBase = servers?.optString(0, "").orEmpty()
             if (asBase.isEmpty()) throw McpDiscoveryException(McpDiscoveryException.Kind.NO_AUTHORIZATION_SERVER)
@@ -215,7 +215,16 @@ class MCPOAuthDiscovery(
                     val redirect = redirectUri.toHttpUrlOrNull()?.let { "${it.host}:${it.port}${it.encodedPath}" }
                     val safeScopes = scopes.orEmpty().takeIf { it.matches(Regex("[A-Za-z0-9:_ .-]{0,256}")) }
                     AppLogger.info(TAG, "[OAuth] method=DCR authorizationHost=$authorizationHost redirect=$redirect scopes=$safeScopes")
-                    val made = register(registration, redirectUri)
+                    val made = try {
+                        register(registration, redirectUri)
+                    } catch (e: McpDiscoveryException) {
+                        if (e.kind == McpDiscoveryException.Kind.REGISTRATION_REJECTED && e.status == 403 &&
+                            mcpUrl.isHttps && mcpUrl.host == "mcp.figma.com" && mcpUrl.port == 443
+                        ) {
+                            throw McpDiscoveryException(McpDiscoveryException.Kind.FIGMA_CLIENT_APPROVAL_REQUIRED, status = e.status)
+                        }
+                        throw e
+                    }
                     clientId = made.clientId
                     clientSecret = made.clientSecret
                     reused = false
@@ -248,7 +257,7 @@ class MCPOAuthDiscovery(
     /** Send an unauthenticated request and read the challenge. Falls back to
      *  the well-known path when a server 401s without the header - some omit
      *  it although RFC 9728 §5.1 says MUST. */
-    private data class ResourceChallenge(val metadataUrl: String, val scope: String?)
+    private data class ResourceChallenge(val metadataUrl: String? = null, val scope: String?)
 
     private fun probeForResourceMetadata(mcpUrl: String): ResourceChallenge {
         val req = Request.Builder()
@@ -269,16 +278,26 @@ class MCPOAuthDiscovery(
         }
         bearer?.let(::resourceMetadataUrl)?.let { return ResourceChallenge(it, scope) }
         AppLogger.info(TAG, "[DCR] $status without a usable WWW-Authenticate - trying the well-known path")
-        val url = mcpUrl.toHttpUrlOrNull()
-            ?: throw McpDiscoveryException(McpDiscoveryException.Kind.BAD_SERVER_URL)
-        val metadata = url.newBuilder()
-            .encodedPath("/.well-known/oauth-protected-resource")
-            .query(null).fragment(null)
-            .build().toString()
-        return ResourceChallenge(metadata, scope)
+        return ResourceChallenge(scope = scope)
     }
 
-    /** RFC 8414 path first, OIDC discovery second. */
+    private fun fetchResourceMetadata(url: HttpUrl, advertisedUrl: String?): JSONObject {
+        if (advertisedUrl != null) return getJson(advertisedUrl, "protected-resource")
+        val root = url.newBuilder().encodedPath("/.well-known/oauth-protected-resource")
+            .query(null).fragment(null).build()
+        if (url.encodedPath != "/") {
+            val scoped = root.newBuilder().encodedPath(root.encodedPath + url.encodedPath).build()
+            try {
+                return getJson(scoped.toString(), "protected-resource")
+            } catch (e: McpDiscoveryException) {
+                if (e.kind != McpDiscoveryException.Kind.HTTP_STATUS || (e.status != 404 && e.status != 405)) {
+                    throw e
+                }
+            }
+        }
+        return getJson(root.toString(), "protected-resource")
+    }
+
     private fun fetchAsMetadata(asBase: String): JSONObject {
         val base = asBase.toHttpUrlOrNull()
             ?: throw McpDiscoveryException(McpDiscoveryException.Kind.BAD_AUTHORIZATION_SERVER_URL)
@@ -413,6 +432,7 @@ class McpDiscoveryException(
         /** The documented fallback: no automatic registration (detail = issuer). */
         DCR_UNSUPPORTED,
         CLIENT_METADATA_REQUIRED,
+        FIGMA_CLIENT_APPROVAL_REQUIRED,
         NOT_PROTECTED,
         BAD_SERVER_URL,
         NO_AUTHORIZATION_SERVER,
