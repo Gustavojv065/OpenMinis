@@ -238,6 +238,7 @@ jobs:
             if ./gradlew --no-daemon :app:testAltivDebugUnitTest \
             --tests 'com.openminis.app.mcp.MCPQuickConnectCatalogTest' \
             --tests 'com.openminis.app.mcp.oauth.McpOAuthDiscoveryTest' \
+            --tests 'com.openminis.app.agent.userask.UserAskCoreTest' \
             --tests 'com.openminis.app.data.model.AltivSpecialistsTest' \
             --tests 'com.openminis.app.data.SubAgentQueueTest' \
             --tests 'com.openminis.app.data.SubAgentPersistenceRoundTripTest' \

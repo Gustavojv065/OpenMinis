@@ -197,15 +197,13 @@ object UserAskParser {
             )
         val text = str(q.opt("question")) ?: return bad("questions[$i].question is required.")
         var options: List<UserAskOption>? = null
-        val rawOptions = when (val v = q.opt("options")) {
+        // Confirm uses the fixed Cancel/Allow buttons.
+        val rawOptions = if (type == UserAskQuestionType.CONFIRM) null else when (val v = q.opt("options")) {
             is JSONArray -> v
             is String -> decodeArray(v, "questions[$i].options") { return bad(it) }
             else -> null
         }
         if (rawOptions != null && rawOptions.length() > 0) {
-            if (type != UserAskQuestionType.OPTIONS) {
-                return bad("questions[$i] is a confirm: it takes no `options` (the card shows Cancel / Allow). Put the exact action in `question` and the consequence in `impact`.")
-            }
             if (rawOptions.length() < MIN_OPTIONS) {
                 return bad("questions[$i].options needs at least $MIN_OPTIONS genuinely different choices. With only one sensible choice, do not ask: take it and state the assumption. For an open question, omit `options`.")
             }

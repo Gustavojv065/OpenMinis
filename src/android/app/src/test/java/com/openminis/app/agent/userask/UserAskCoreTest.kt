@@ -44,7 +44,7 @@ class UserAskCoreTest {
         assertTrue(err(args(mapOf("type" to "choice", "question" to "x"))).contains("\"options\" or \"confirm\""))
         assertTrue(err(args(mapOf("type" to "options", "question" to "x", "options" to opts("A")))).contains("at least 2"))
         assertTrue(err(args(mapOf("type" to "options", "question" to "x", "options" to (0..4).map { mapOf("label" to "L$it") }))).contains("at most 4"))
-        assertTrue(err(args(mapOf("type" to "confirm", "question" to "rm x", "options" to opts("Y", "N")))).contains("takes no `options`"))
+        assertNull(q(mapOf("type" to "confirm", "question" to "x", "options" to opts("Y", "N"))).options)
         assertTrue(err(args(mapOf("type" to "options", "question" to "x", "options" to opts("A", "B"), "default" to 5))).contains("0-based index"))
         assertTrue(err(args(mapOf("type" to "options"))).contains("question is required"))
         assertTrue(err(args(mapOf("type" to "options", "question" to "x", "options" to listOf(mapOf("description" to "no label"), mapOf("label" to "B"))))).contains("options[0].label is required"))
@@ -107,7 +107,7 @@ class UserAskCoreTest {
     }
 
     @Test fun `an explicit type is never overridden by inference`() {
-        assertTrue(err(args(mapOf("type" to "confirm", "question" to "x", "options" to twoOpts))).contains("takes no `options`"))
+        assertNull(q(mapOf("type" to "confirm", "question" to "x", "options" to twoOpts)).options)
     }
 
     @Test fun `string-encoded options count as options evidence (Android dialect)`() {

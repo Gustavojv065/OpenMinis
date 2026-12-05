@@ -53,12 +53,16 @@ def write_pdf(path: Path, title: str, text: str) -> None:
     from reportlab.pdfbase.ttfonts import TTFont
     from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
-    font_dir = Path("/usr/share/fonts/ttf-dejavu")
-    if not font_dir.is_dir():
-        font_dir = Path("/usr/share/fonts/truetype/dejavu")
-    pdfmetrics.registerFont(TTFont("DejaVu", str(font_dir / "DejaVuSans.ttf")))
-    heading = ParagraphStyle("heading", fontName="DejaVu", fontSize=18, leading=24, spaceAfter=14)
-    paragraph = ParagraphStyle("body", fontName="DejaVu", fontSize=11, leading=16)
+    font_name = "Helvetica"
+    for directory in ("/usr/share/fonts/dejavu", "/usr/share/fonts/ttf-dejavu",
+                      "/usr/share/fonts/truetype/dejavu"):
+        font_path = Path(directory) / "DejaVuSans.ttf"
+        if font_path.is_file():
+            pdfmetrics.registerFont(TTFont("DejaVu", str(font_path)))
+            font_name = "DejaVu"
+            break
+    heading = ParagraphStyle("heading", fontName=font_name, fontSize=18, leading=24, spaceAfter=14)
+    paragraph = ParagraphStyle("body", fontName=font_name, fontSize=11, leading=16)
     blocks = [Paragraph(escape(title), heading)]
     for line in text.splitlines():
         blocks.append(Paragraph(escape(line), paragraph) if line.strip() else Spacer(1, 12))
