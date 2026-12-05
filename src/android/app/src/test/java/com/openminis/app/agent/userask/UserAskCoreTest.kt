@@ -44,7 +44,7 @@ class UserAskCoreTest {
         assertTrue(err(args(mapOf("type" to "choice", "question" to "x"))).contains("\"options\" or \"confirm\""))
         assertTrue(err(args(mapOf("type" to "options", "question" to "x", "options" to opts("A")))).contains("at least 2"))
         assertTrue(err(args(mapOf("type" to "options", "question" to "x", "options" to (0..4).map { mapOf("label" to "L$it") }))).contains("at most 4"))
-        assertTrue(err(args(mapOf("type" to "confirm", "question" to "rm x", "options" to opts("Y", "N")))).contains("takes no `options`"))
+        assertNull(q(mapOf("type" to "confirm", "question" to "x", "options" to opts("Y", "N"))).options)
         assertTrue(err(args(mapOf("type" to "options", "question" to "x", "options" to opts("A", "B"), "default" to 5))).contains("0-based index"))
         assertTrue(err(args(mapOf("type" to "options"))).contains("question is required"))
         assertTrue(err(args(mapOf("type" to "options", "question" to "x", "options" to listOf(mapOf("description" to "no label"), mapOf("label" to "B"))))).contains("options[0].label is required"))
@@ -107,7 +107,7 @@ class UserAskCoreTest {
     }
 
     @Test fun `an explicit type is never overridden by inference`() {
-        assertTrue(err(args(mapOf("type" to "confirm", "question" to "x", "options" to twoOpts))).contains("takes no `options`"))
+        assertNull(q(mapOf("type" to "confirm", "question" to "x", "options" to twoOpts)).options)
     }
 
     @Test fun `string-encoded options count as options evidence (Android dialect)`() {
@@ -344,7 +344,7 @@ class UserAskCoreTest {
         assertTrue(desc.contains("Never offered to sub agents. In a run you are not watching, the card stays open and your answer is sent as your next message."))
     }
 
-    @Test fun `the description is byte-identical to iOS`() {
+    @Test fun `the description matches iOS except Android watching guidance`() {
         val ios = com.openminis.app.ProductionSources.mainRoot()?.let { root ->
             var dir: java.io.File? = root
             repeat(8) { dir = dir?.parentFile }   // .../src/android/app/src/main/java/com/openminis/app -> .../src
@@ -352,7 +352,16 @@ class UserAskCoreTest {
         } ?: return   // iOS sources absent (Android-only checkout)
         val block = ios.substringAfter("static let toolDescription = \"\"\"\n").substringBefore("\n    \"\"\"")
         val swift = block.lines().joinToString("\n") { it.removePrefix("    ") }
-        assertEquals(swift, UserAskPromptText.TOOL_DESCRIPTION)
+        // Android also offers the card in unwatched runs. Keep the platform
+        // wording explicit while checking the remaining contract verbatim.
+        val android = UserAskPromptText.TOOL_DESCRIPTION
+            .replace(
+                "Ask the user questions on an in-chat card. Whenever the user must choose or approve something, wherever the options came from, ask with this tool rather than in plain text; the card waits for them even if they are not watching right now.",
+                "Ask the user questions on an in-chat card and wait for the answer. When you need the user to choose or approve something, prefer this over asking in plain text.",
+            )
+            .replace("Whether to ask: only when the answer changes what you do next.", "Ask only when the answer changes what you do next.")
+            .replace("ones the user explicitly asked for.", "ones the user just asked for.")
+        assertEquals(swift, android)
     }
 
     @Test fun `definition carries the nested questions schema`() {

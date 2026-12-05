@@ -2603,9 +2603,9 @@ class ChatViewModel(
             // not cached), so renaming a sub agent takes effect on the next
             // request and the enum can never advertise a name the resolver
             // would reject.
-            rosterNames = providerRepository.subAgents.map { it.name },
+            rosterNames = providerRepository.activeSubAgents.map { it.name },
             userAskExposed = userAskExposedThisRun,
-        )
+        ).filter { com.openminis.app.data.model.AltivSpecialists.toolAllowed(helperConfig?.agentDefinitionId, it.name) }
 
     /**
      * [T-sub-agents-resume] Restart sub agent runs the app lost when it was
@@ -2743,6 +2743,7 @@ class ChatViewModel(
                 tierUsed = com.openminis.app.agent.jobs.HelperModelTier.PRIMARY,
                 agentName = subAgent.name.takeIf { !subAgent.isBuiltIn },
                 agentInstructions = subAgent.instructions,
+                agentDefinitionId = subAgent.id,
             )
             it.adoptBrowserTabPool(browserTabPool)
         }
@@ -2823,7 +2824,10 @@ class ChatViewModel(
         // A renamed or deleted definition falls back to the built-in rather
         // than refusing: the run's task is what matters, and the user can
         // always stop it.
-        val roster = providerRepository.subAgents
+        if (agentName != null && providerRepository.subAgents.any {
+                !it.enabled && it.name.equals(agentName, ignoreCase = true)
+            }) return false
+        val roster = providerRepository.activeSubAgents
         val subAgent = com.openminis.app.data.model.SubAgentRoster.resolve(agentName, roster)
             ?: roster.firstOrNull()
             ?: return false
@@ -3167,7 +3171,7 @@ class ChatViewModel(
         if (isHelper) return ""
         if (!com.openminis.app.tools.AgentToolSwitch.AGENTS.isEnabled(context)) return ""
         return com.openminis.app.agent.jobs.HelperRunner.subAgentRosterSection(
-            roster = providerRepository.subAgents,
+            roster = providerRepository.activeSubAgents,
             groupName = { id -> providerRepository.group(id)?.name },
         )
     }
@@ -14902,7 +14906,7 @@ class ChatViewModel(
         // rather than quietly falling back to the built-in: the model asked
         // for a specific agent, and silently running a different one is worse
         // than making it pick again.
-        val roster = providerRepository.subAgents
+        val roster = providerRepository.activeSubAgents
         val subAgent = com.openminis.app.data.model.SubAgentRoster.resolve(args.agentName, roster)
             ?: return reject(
                 "unknown_agent",
@@ -15088,6 +15092,7 @@ class ChatViewModel(
                     // for this definition; the built-in carries none.
                     agentName = subAgent.name.takeIf { !subAgent.isBuiltIn },
                     agentInstructions = subAgent.instructions,
+                    agentDefinitionId = subAgent.id,
                 )
                 it.adoptBrowserTabPool(browserTabPool)
             }

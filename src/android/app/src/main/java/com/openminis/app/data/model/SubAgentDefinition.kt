@@ -79,6 +79,7 @@ data class SubAgentDefinition(
     var thinkingLevelOverride: ThinkingLevel? = null,
     val isBuiltIn: Boolean = false,
     var sortOrder: Int = 0,
+    val enabled: Boolean = true,
     /**
      * [T-android-provider-iso8601-wire] Epoch millis in memory, but
      * serialized as an ISO-8601 string on the wire (see
@@ -274,7 +275,7 @@ object SubAgentRoster {
         if (raw.isNullOrEmpty()) {
             return roster.firstOrNull { it.id == SubAgentDefinition.BUILT_IN_ID } ?: roster.firstOrNull()
         }
-        return roster.firstOrNull { nameKey(it.name) == raw }
+        return roster.firstOrNull { it.enabled && nameKey(it.name) == raw }
     }
 
     /**

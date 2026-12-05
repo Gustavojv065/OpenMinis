@@ -17,6 +17,7 @@ data class ApiProviderTemplate(
 ) {
     companion object {
         val all: List<ApiProviderTemplate> = listOf(
+            ApiProviderTemplate("qwen", "Qwen (Alibaba Cloud)", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"),
             ApiProviderTemplate("nvidia", "NVIDIA NIM", "https://integrate.api.nvidia.com/v1"),
             ApiProviderTemplate("minimax", "MiniMax", "https://api.minimax.io/v1"),
             ApiProviderTemplate("mimo", "Xiaomi MiMo", "https://api.xiaomimimo.com/v1"),

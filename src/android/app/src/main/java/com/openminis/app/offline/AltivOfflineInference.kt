@@ -6,7 +6,11 @@ import android.os.SystemClock
 import dev.ffmpegkit.llama.Llama
 import dev.ffmpegkit.llama.LlamaConfig
 import dev.ffmpegkit.llama.LlamaModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -28,6 +32,24 @@ internal class AltivOfflineInference(context: Context) {
 
     companion object {
         private val inferenceMutex = Mutex()
+        private val cleanupScope = CoroutineScope(Dispatchers.Default)
+        private var cached: CachedModel? = null
+        private var cleanup: Job? = null
+        private const val IDLE_MS = 20_000L
+
+        private data class CachedModel(
+            val path: String,
+            val length: Long,
+            val modified: Long,
+            val handle: LlamaModel,
+        )
+
+        // Called only while holding inferenceMutex.
+        private fun releaseCached() {
+            val previous = cached
+            cached = null
+            previous?.let { Llama.releaseModel(it.handle) }
+        }
         private const val GB = 1_073_741_824L
 
         fun totalRamGb(context: Context): Int {
@@ -59,21 +81,33 @@ internal class AltivOfflineInference(context: Context) {
                 "Este celular tem pouca RAM para o modelo selecionado. " +
                     "Escolha outro menor."
             }
-            // Conservative free-memory check; model weights + KV cache/compute.
-            val required = model.sizeBytes + 350L * AltivOfflineModel.ONE_MB
-            check(info.availMem > required) {
-                "Memória livre insuficiente para iniciar. Feche outros apps " +
-                    "ou baixe um modelo menor."
-            }
             inferenceMutex.withLock {
                 val started = SystemClock.elapsedRealtime()
-                val modelPath = downloads.modelFile(model).absolutePath
+                val file = downloads.modelFile(model)
+                val modelPath = file.absolutePath
+                val length = file.length()
+                val modified = file.lastModified()
                 var modelHandle: LlamaModel? = null
+                var keepWarm = false
+                check(file.isFile && length > 0) { "O arquivo GGUF não está disponível." }
+                cleanup?.cancel()
                 try {
-                    val handle = Llama.loadModel(
-                        modelPath = modelPath,
-                        config = LlamaConfig(contextSize = 1536, threads = 3),
-                    )
+                    val warm = cached?.takeIf {
+                        it.path == modelPath && it.length == length && it.modified == modified
+                    }
+                    am.getMemoryInfo(info)
+                    if (warm == null || info.lowMemory) releaseCached()
+                    val handle = cached?.handle ?: run {
+                        am.getMemoryInfo(info)
+                        val required = model.sizeBytes + 350L * AltivOfflineModel.ONE_MB
+                        check(info.availMem > required) {
+                            "Memória livre insuficiente. Feche outros apps ou escolha um modelo menor."
+                        }
+                        Llama.loadModel(
+                            modelPath = modelPath,
+                            config = LlamaConfig(contextSize = 1536, threads = 3),
+                        )
+                    }
                     modelHandle = handle
                     val result = Llama.complete(
                         model = handle,
@@ -84,13 +118,29 @@ internal class AltivOfflineInference(context: Context) {
                             "Se o pedido exigir isso, explique que é preciso o agente com ferramentas.",
                         maxTokens = maxOutputTokens,
                     )
+                    am.getMemoryInfo(info)
+                    keepWarm = model.sizeBytes <= 550L * AltivOfflineModel.ONE_MB && !info.lowMemory
                     Output(
                         text = result.text,
                         elapsedMs = SystemClock.elapsedRealtime() - started,
                         tokensPerSecond = result.tokensPerSecond.toDouble(),
                     )
                 } finally {
-                    modelHandle?.let { Llama.releaseModel(it) }
+                    modelHandle?.let { handle ->
+                        if (keepWarm) {
+                            val entry = CachedModel(modelPath, length, modified, handle)
+                            cached = entry
+                            cleanup = cleanupScope.launch {
+                                delay(IDLE_MS)
+                                inferenceMutex.withLock {
+                                    if (cached === entry) releaseCached()
+                                }
+                            }
+                        } else {
+                            cached = null
+                            Llama.releaseModel(handle)
+                        }
+                    }
                 }
             }
         }
