@@ -1518,6 +1518,7 @@ private fun MCPFormTab(
 internal fun mcpDiscoveryMessage(context: android.content.Context, e: McpDiscoveryException): String =
     when (e.kind) {
         McpDiscoveryException.Kind.CLIENT_METADATA_REQUIRED -> context.getString(R.string.mcp_client_metadata_required)
+        McpDiscoveryException.Kind.FIGMA_CLIENT_APPROVAL_REQUIRED -> context.getString(R.string.mcp_figma_client_approval_required)
         McpDiscoveryException.Kind.DCR_UNSUPPORTED -> context.getString(R.string.mcp_signin_manual_fallback)
         McpDiscoveryException.Kind.NOT_PROTECTED -> context.getString(R.string.mcp_dcr_not_protected)
         McpDiscoveryException.Kind.BAD_SERVER_URL -> context.getString(R.string.mcp_dcr_bad_server_url)
