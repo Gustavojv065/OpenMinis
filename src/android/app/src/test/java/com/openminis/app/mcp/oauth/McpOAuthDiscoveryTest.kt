@@ -35,6 +35,7 @@ class McpOAuthDiscoveryTest {
 
     // Knobs a test turns before it runs discovery.
     private var withHeader = true
+    private var resourceMetadataAtScopedPath = false
     private var challengeScope = ""
     private var resourceScope = ""
     private var protectedStatus = 401
@@ -55,13 +56,15 @@ class McpOAuthDiscoveryTest {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.path.orEmpty()
+                val wellKnownPath = "/.well-known/oauth-protected-resource"
+                    .let { if (resourceMetadataAtScopedPath) "$it/mcp" else it }
                 return when {
                     path == "/mcp" -> MockResponse().setResponseCode(protectedStatus).apply {
                         if (withHeader) {
                             setHeader("WWW-Authenticate", """Bearer realm="x", resource_metadata="${base()}/prm"""" + challengeScope)
                         }
                     }
-                    path == "/prm" || path == "/.well-known/oauth-protected-resource" ->
+                    path == "/prm" || path == wellKnownPath ->
                         json("""{"resource":"${base()}/mcp","authorization_servers":["${base()}/as"]$resourceScope}""")
                     path == "/as/.well-known/oauth-authorization-server" -> {
                         val meta = JSONObject()
@@ -155,11 +158,12 @@ class McpOAuthDiscoveryTest {
                 .message("OK").body(body.toResponseBody("application/json".toMediaType())).build()
         }.build()
         val result = runBlocking {
-            MCPOAuthDiscovery(secrets, cache, http, vercelClientMetadataUrl = clientId)
-                .discover(vercel, redirect)
+            MCPOAuthDiscovery(secrets, cache, http)
+                .discover(vercel, redirect, clientMetadataUrl = clientId)
         }
 
         assertEquals(clientId, result.config.clientId)
+        assertEquals(clientId, result.config.clientMetadataUrl)
         assertEquals(redirect, result.config.redirectUri)
         assertNull(result.clientSecret)
         assertEquals("$vercel/", result.config.resource)
@@ -167,6 +171,17 @@ class McpOAuthDiscoveryTest {
         assertEquals(result.config, MCPOAuthConfig.fromJson(result.config.toJson()))
         assertEquals(2, requests.size)
         assertEquals(0, registrations.get())
+    }
+
+    @Test
+    fun `an existing client is reused when the provider stops offering new registration`() {
+        assertEquals("client-1", discover().config.clientId)
+        withRegistration = false
+        val result = discover()
+        assertTrue(result.reusedCachedClient)
+        assertEquals("client-1", result.config.clientId)
+        assertEquals(1, registrations.get())
+        assertEquals(McpDiscoveryException.Kind.DCR_UNSUPPORTED, kindOf { discover(force = true) }.kind)
     }
 
     @Test
@@ -258,6 +273,37 @@ class McpOAuthDiscoveryTest {
         assertEquals("resource:read", discover().config.scopes)
         challengeScope = """, scope="resource:files resource:read""""
         assertEquals("resource:files resource:read", discover().config.scopes)
+    }
+
+    @Test
+    fun `resource discovery uses the server path when the challenge omits metadata`() {
+        withHeader = false
+        resourceMetadataAtScopedPath = true
+        assertEquals("client-1", discover().config.clientId)
+    }
+
+    @Test
+    fun `official Figma registration denial reports the client approval requirement`() {
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val (status, body) = when (request.url.toString()) {
+                "https://mcp.figma.com/mcp" -> 401 to "{}"
+                "https://mcp.figma.com/.well-known/oauth-protected-resource/mcp" ->
+                    200 to """{"authorization_servers":["https://api.figma.com"]}"""
+                "https://api.figma.com/.well-known/oauth-authorization-server" ->
+                    200 to """{"issuer":"https://api.figma.com","authorization_endpoint":"https://api.figma.com/authorize","token_endpoint":"https://api.figma.com/token","registration_endpoint":"https://api.figma.com/register"}"""
+                "https://api.figma.com/register" -> 403 to """{"error":"access_denied"}"""
+                else -> error("Unexpected request: ${request.url}")
+            }
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(status)
+                .message("mock").body(body.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val error = kindOf {
+            runBlocking { MCPOAuthDiscovery(secrets, cache, http).discover("https://mcp.figma.com/mcp", redirect) }
+        }
+        assertEquals(McpDiscoveryException.Kind.FIGMA_CLIENT_APPROVAL_REQUIRED, error.kind)
+        assertEquals(403, error.status)
+        assertNull(cache.v2())
     }
 
     @Test

@@ -21,6 +21,7 @@ data class MCPOAuthConfig(
     /** Custom redirect URI; defaults to the loopback callback when null. */
     val redirectUri: String? = null,
     val resource: String? = null,
+    val clientMetadataUrl: String? = null,
 ) {
     val isConfigured: Boolean
         get() = clientId.isNotBlank() &&
@@ -40,6 +41,7 @@ data class MCPOAuthConfig(
      */
     fun toJson(): JSONObject = JSONObject().apply {
         resource?.takeIf { it.isNotBlank() }?.let { put("resource", it) }
+        clientMetadataUrl?.takeIf { it.isNotBlank() }?.let { put("clientMetadataUrl", it) }
         put("mode", mode)
         put("clientId", clientId)
         put("authorizationEndpoint", authorizationEndpoint)
@@ -72,6 +74,7 @@ data class MCPOAuthConfig(
                 scopes = obj.optString("scopes", "").ifBlank { null },
                 redirectUri = str("redirectURI", "redirect_uri").ifBlank { null },
                 resource = obj.optString("resource", "").ifBlank { null },
+                clientMetadataUrl = obj.optString("clientMetadataUrl", "").ifBlank { null },
             )
             // A browser-mode block is kept even when empty: it is how the entry
             // says "sign in with the browser" before the first sign-in. A manual
