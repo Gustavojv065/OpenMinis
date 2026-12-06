@@ -65,7 +65,7 @@ endereço HTTPS público do ALTIV que sirva `application/json`. Ajuste o campo
 `client_id` do documento para o endereço exato onde ele for publicado.
 Configure esse mesmo endereço como
 `ALTIV_VERCEL_CLIENT_METADATA_URL` nas variáveis do GitHub Actions ou no
-ambiente Gradle. O endereço público vira o `client_id` OAuth para
+ambiente Gradle. No Android também é possível informar a URL pública no formulário da Vercel em **Entrar pelo navegador**. O endereço público vira o `client_id` OAuth para
 `https://mcp.vercel.com`, com autorização no navegador, PKCE e callback
 local. A variável contém um endereço público e pode ser inspecionada no APK.
 

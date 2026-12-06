@@ -356,6 +356,7 @@ class MCPOAuthController(
         server: String,
         serverUrl: String,
         persist: (MCPOAuthConfig) -> Unit,
+        clientMetadataUrl: String? = null,
         progress: (SignInPhase) -> Unit,
     ): SignInOutcome {
         var forceRegister = false
@@ -363,7 +364,7 @@ class MCPOAuthController(
         while (true) {
             progress(if (forceRegister) SignInPhase.REGISTERING_AGAIN else SignInPhase.DISCOVERING)
             val outcome = try {
-                discovery.discover(serverUrl, DEFAULT_REDIRECT_URI, forceRegister)
+                discovery.discover(serverUrl, DEFAULT_REDIRECT_URI, forceRegister, clientMetadataUrl)
             } catch (e: McpDiscoveryException) {
                 AppLogger.info(TAG, "[SignIn] '$server' discovery ended: kind=${e.kind} status=${e.status}")
                 return SignInOutcome.DiscoveryFailed(e)

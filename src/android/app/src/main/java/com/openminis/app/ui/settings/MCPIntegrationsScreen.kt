@@ -60,6 +60,7 @@ import com.openminis.app.mcp.SupabaseMcpAccountScope
 import com.openminis.app.mcp.oauth.MCPOAuthConfig
 import com.openminis.app.mcp.oauth.MCPOAuthController
 import com.openminis.app.mcp.oauth.MCPOAuthSignInLogic
+import com.openminis.app.mcp.oauth.MCPOAuthDiscovery
 import com.openminis.app.mcp.oauth.McpDiscoveryException
 import com.openminis.app.ui.components.DialogTextField
 import com.openminis.app.ui.components.MinisTextButton
@@ -764,6 +765,8 @@ private fun MCPFormTab(
     // is saved with. `discoveryNote` is a calm line (cancelled, declined,
     // "enter the Client ID yourself"); `errorText` stays for failures.
     var browserOAuth by remember { mutableStateOf(editServer?.oauth?.takeIf { it.isDynamic }) }
+    var clientMetadataUrl by remember { mutableStateOf(browserOAuth?.clientMetadataUrl.orEmpty()) }
+    val isVercel = MCPOAuthDiscovery.isVercelMcp(url)
     var signInPhase by remember { mutableStateOf<MCPOAuthController.SignInPhase?>(null) }
     var needsSignInAgain by remember { mutableStateOf(false) }
     var confirmResetSignIn by remember { mutableStateOf(false) }
@@ -774,7 +777,9 @@ private fun MCPFormTab(
 
     fun currentOAuthConfig(): MCPOAuthConfig? = when (authKind) {
         MCPOAuthSignInLogic.AuthKind.NONE -> null
-        MCPOAuthSignInLogic.AuthKind.BROWSER -> MCPOAuthSignInLogic.browserBlock(browserOAuth)
+        MCPOAuthSignInLogic.AuthKind.BROWSER -> MCPOAuthSignInLogic.browserBlock(browserOAuth).copy(
+            clientMetadataUrl = clientMetadataUrl.trim().takeIf { isVercel && it.isNotEmpty() },
+        )
         MCPOAuthSignInLogic.AuthKind.MANUAL -> MCPOAuthConfig(
             clientId = oauthClientId.trim(),
             authorizationEndpoint = oauthAuthEndpoint.trim(),
@@ -840,8 +845,9 @@ private fun MCPFormTab(
                 serverUrl = serverUrl,
                 persist = { discovered ->
                     browserOAuth = discovered
-                    persistUrlEntry(MCPOAuthSignInLogic.browserBlock(discovered))
+                    persistUrlEntry(discovered)
                 },
+                clientMetadataUrl = clientMetadataUrl.takeIf { isVercel },
                 progress = { phase -> oauthScope.launch { signInPhase = phase } },
             )
             when (outcome) {
@@ -1060,6 +1066,14 @@ private fun MCPFormTab(
                             ),
                         )
                     }
+                }
+                if (isVercel) {
+                    FieldLabel(stringResource(R.string.mcp_vercel_client_metadata_url))
+                    DialogTextField(
+                        value = clientMetadataUrl,
+                        onValueChange = { clientMetadataUrl = it; errorText = null },
+                        placeholder = "https://altiv.online/oauth/altiv-vercel-client.json",
+                    )
                 }
                 signInPhase?.let { phase ->
                     Text(

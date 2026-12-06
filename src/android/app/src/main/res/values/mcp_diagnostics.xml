@@ -1,6 +1,7 @@
 <resources>
     <string name="altiv_mcp_invalid_scope">The service rejected the requested access permissions. Review the scopes in this connection and try signing in again.</string>
-    <string name="mcp_client_metadata_required">This connection requires a published OAuth client metadata document. This build has no document URL configured.</string>
+    <string name="mcp_client_metadata_required">Enter the public HTTPS URL of the ALTIV OAuth client document. If you manage the APK build, you can also configure it there.</string>
     <string name="mcp_registration_forbidden">The service denied automatic registration (HTTP 403). Check which clients and login methods the service supports.</string>
     <string name="mcp_figma_client_approval_required">Figma denied automatic registration (HTTP 403). The remote MCP is limited to clients in the Figma catalog. The ALTIV client needs approval from Figma.</string>
+    <string name="mcp_vercel_client_metadata_url">Public OAuth document URL (optional when built in)</string>
 </resources>

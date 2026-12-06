@@ -158,11 +158,12 @@ class McpOAuthDiscoveryTest {
                 .message("OK").body(body.toResponseBody("application/json".toMediaType())).build()
         }.build()
         val result = runBlocking {
-            MCPOAuthDiscovery(secrets, cache, http, vercelClientMetadataUrl = clientId)
-                .discover(vercel, redirect)
+            MCPOAuthDiscovery(secrets, cache, http)
+                .discover(vercel, redirect, clientMetadataUrl = clientId)
         }
 
         assertEquals(clientId, result.config.clientId)
+        assertEquals(clientId, result.config.clientMetadataUrl)
         assertEquals(redirect, result.config.redirectUri)
         assertNull(result.clientSecret)
         assertEquals("$vercel/", result.config.resource)
@@ -170,6 +171,17 @@ class McpOAuthDiscoveryTest {
         assertEquals(result.config, MCPOAuthConfig.fromJson(result.config.toJson()))
         assertEquals(2, requests.size)
         assertEquals(0, registrations.get())
+    }
+
+    @Test
+    fun `an existing client is reused when the provider stops offering new registration`() {
+        assertEquals("client-1", discover().config.clientId)
+        withRegistration = false
+        val result = discover()
+        assertTrue(result.reusedCachedClient)
+        assertEquals("client-1", result.config.clientId)
+        assertEquals(1, registrations.get())
+        assertEquals(McpDiscoveryException.Kind.DCR_UNSUPPORTED, kindOf { discover(force = true) }.kind)
     }
 
     @Test

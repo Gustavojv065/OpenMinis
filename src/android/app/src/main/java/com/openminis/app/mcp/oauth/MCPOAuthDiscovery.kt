@@ -94,15 +94,22 @@ class MCPOAuthDiscovery(
      * caller shows the manual form). [forceRegister] skips the cached
      * registration: the sign-in passes it after the server rejected it.
      */
-    suspend fun discover(serverUrl: String, redirectUri: String, forceRegister: Boolean = false): Outcome =
+    suspend fun discover(
+        serverUrl: String,
+        redirectUri: String,
+        forceRegister: Boolean = false,
+        clientMetadataUrl: String? = null,
+    ): Outcome =
         withContext(Dispatchers.IO) {
             val mcpUrl = serverUrl.trim().toHttpUrlOrNull()
                 ?: throw McpDiscoveryException(McpDiscoveryException.Kind.BAD_SERVER_URL)
 
             // 1. Unauthenticated probe. A 401 is the EXPECTED answer here.
             AppLogger.info(TAG, "[OAuth] discovering MCP metadata for host=${mcpUrl.host}")
-            val vercel = mcpUrl.isHttps && mcpUrl.host == "mcp.vercel.com" && mcpUrl.port == 443
-            if (vercel && vercelClientMetadataUrl.isBlank()) {
+            val vercel = isVercelMcp(serverUrl)
+            val metadataClientId = clientMetadataUrl?.trim()?.ifEmpty { null }
+                ?: vercelClientMetadataUrl.trim()
+            if (vercel && metadataClientId.isBlank()) {
                 throw McpDiscoveryException(McpDiscoveryException.Kind.CLIENT_METADATA_REQUIRED)
             }
             val challenge = if (vercel) {
@@ -144,7 +151,7 @@ class MCPOAuthDiscovery(
                 ?.joinToString(" ")
                 ?.ifBlank { null }
             if (vercel) {
-                val clientId = vercelClientMetadataUrl.toHttpUrlOrNull()
+                val clientId = metadataClientId.toHttpUrlOrNull()
                 if (clientId == null || !clientId.isHttps || clientId.fragment != null ||
                     clientId.username.isNotEmpty() || clientId.password.isNotEmpty() ||
                     authEndpoint.toHttpUrlOrNull()?.isHttps != true ||
@@ -161,12 +168,13 @@ class MCPOAuthDiscovery(
                 return@withContext Outcome(
                     config = MCPOAuthConfig(
                         mode = MCPOAuthConfig.MODE_DYNAMIC,
-                        clientId = vercelClientMetadataUrl,
+                        clientId = metadataClientId,
                         authorizationEndpoint = authEndpoint,
                         tokenEndpoint = tokenEndpoint,
                         scopes = scopes,
                         redirectUri = redirectUri,
                         resource = resourceMeta.getString("resource"),
+                        clientMetadataUrl = clientMetadataUrl?.trim()?.ifEmpty { null },
                     ),
                     issuer = issuer,
                     reusedCachedClient = false,
@@ -177,10 +185,6 @@ class MCPOAuthDiscovery(
 
             // 4. DCR, or the documented fallback.
             val registration = meta.optString("registration_endpoint", "")
-            if (registration.isEmpty()) {
-                AppLogger.info(TAG, "[DCR] issuer=$issuer advertises no registration_endpoint - manual fallback")
-                throw McpDiscoveryException(McpDiscoveryException.Kind.DCR_UNSUPPORTED, issuer)
-            }
 
             // A registration is reused only while it can still work: same
             // redirect URI, secret not expired, and not just rejected.
@@ -208,6 +212,9 @@ class MCPOAuthDiscovery(
                     }
                 }
                 is MCPOAuthSignInLogic.Reuse.RegisterAgain -> {
+                    if (registration.isBlank()) {
+                        throw McpDiscoveryException(McpDiscoveryException.Kind.DCR_UNSUPPORTED, issuer)
+                    }
                     if (cached != null) {
                         AppLogger.info(TAG, "[DCR] not reusing the cached client for issuer=$issuer: ${decision.reason}")
                     }
@@ -386,6 +393,11 @@ class MCPOAuthDiscovery(
         private const val TAG = "MCPOAuthDCR"
         private val JSON = "application/json".toMediaType()
         private const val PROBE_BODY = """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"""
+
+        internal fun isVercelMcp(serverUrl: String): Boolean =
+            serverUrl.trim().toHttpUrlOrNull()?.let {
+                it.isHttps && it.host == "mcp.vercel.com" && it.port == 443
+            } == true
 
         private val defaultClient: OkHttpClient by lazy {
             OkHttpClient.Builder()
