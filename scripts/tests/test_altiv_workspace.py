@@ -1,5 +1,6 @@
 """Offline safety tests for ALTIV workspace operations."""
 import importlib.util
+import io
 import os
 import signal
 import socket
@@ -19,6 +20,21 @@ spec.loader.exec_module(m)
 
 
 class WorkspaceTests(unittest.TestCase):
+    def test_create_repository_requires_approval_and_uses_private_post(self):
+        with patch.object(m.urllib.request, "build_opener") as build:
+            with self.assertRaises(m.WorkspaceError):
+                m.create_repository("new-site", approved=False)
+            build.assert_not_called()
+            response = io.BytesIO(b'{"full_name":"owner/new-site","private":true}')
+            response.status = 201
+            build.return_value.open.return_value = response
+            with patch.dict(os.environ, {"ALTIV_GITHUB_MCP_TOKEN": "mock-token"}):
+                result = m.create_repository("new-site", approved=True)
+            request = build.return_value.open.call_args.args[0]
+            self.assertEqual(("POST", "https://api.github.com/user/repos"), (request.method, request.full_url))
+            self.assertEqual(b'{"name": "new-site", "private": true}', request.data)
+            self.assertEqual("https://github.com/owner/new-site", result["url"])
+
     def test_reject_repo_traversal(self):
         for value in ("../repo", "owner/../bad", "owner/repo/extra", "/absolute"):
             with self.assertRaises(m.WorkspaceError):

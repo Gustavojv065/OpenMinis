@@ -14,4 +14,13 @@
     <string name="studio_prompt_github">List my GitHub repositories</string>
     <string name="studio_prompt_documents">Create a document about\u0020</string>
     <string name="studio_prompt_personal">Help me organize\u0020</string>
+    <string name="studio_activity">Agent activity</string>
+    <string name="studio_activity_idle">No active conversations</string>
+    <string name="studio_activity_chats">Active conversations: %1$d</string>
+    <string name="studio_activity_pending">Waiting</string>
+    <string name="studio_activity_running">Running</string>
+    <string name="studio_activity_done">Completed</string>
+    <string name="studio_activity_cancelled">Cancelled</string>
+    <string name="studio_activity_failed">Failed</string>
+    <string name="studio_activity_timeout">Timed out</string>
 </resources>

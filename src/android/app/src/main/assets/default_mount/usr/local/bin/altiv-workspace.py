@@ -117,6 +117,42 @@ def list_repositories():
         raise WorkspaceError("API GitHub inacessível; verifique DNS ou use MCP autenticado") from None
 
 
+class GitHubNoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def create_repository(name, approved):
+    if not approved:
+        raise WorkspaceError("Criação de repositório exige aprovação explícita (--approve)")
+    if not NAME_RE.fullmatch(name) or not 1 <= len(name) <= 100 or name in (".", ".."):
+        raise WorkspaceError("Informe um nome de repositório válido (sem dono/)")
+    token = os.environ.get("ALTIV_GITHUB_MCP_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    if not token:
+        raise WorkspaceError("GitHub não conectado; autentique a conta no aplicativo")
+    request = urllib.request.Request(
+        "https://api.github.com/user/repos",
+        data=json.dumps({"name": name, "private": True}).encode(),
+        headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json",
+                 "Content-Type": "application/json", "X-GitHub-Api-Version": "2022-11-28"},
+        method="POST",
+    )
+    try:
+        with urllib.request.build_opener(GitHubNoRedirect).open(request, timeout=20) as response:
+            if response.status != 201:
+                raise WorkspaceError("Criação não confirmada pelo GitHub")
+            repo = json.loads(response.read(512 * 1024))
+    except urllib.error.HTTPError as error:
+        raise WorkspaceError(f"GitHub recusou a criação (HTTP {error.code}); confira permissões e nome") from None
+    except (urllib.error.URLError, TimeoutError, ValueError):
+        raise WorkspaceError("Resultado GitHub incerto; verifique se o repositório existe antes de tentar novamente") from None
+    full_name = repo.get("full_name") if isinstance(repo, dict) else None
+    if not isinstance(full_name, str) or not REPO_RE.fullmatch(full_name) or repo.get("private") is not True:
+        raise WorkspaceError("GitHub não confirmou o repositório privado; revise a conta antes de repetir")
+    return {"status": "created", "repository": full_name, "private": True,
+            "url": "https://github.com/" + full_name}
+
+
 def remote_fetch(target, branch):
     """Refresh remote refs with ephemeral askpass; never persist the token."""
     if not branch or not re.fullmatch(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*", branch) or ".." in branch:
@@ -362,8 +398,9 @@ def preview_local(path, port, root=Path("/var/minis/workspace")):
 
 def main():
     p = argparse.ArgumentParser(description="ALTIV: projetos GitHub locais")
-    p.add_argument("action", choices=["setup", "clone", "status", "diff", "preview", "preview-local", "publish", "sync", "diagnose", "publish-plan", "list"])
+    p.add_argument("action", choices=["setup", "create", "clone", "status", "diff", "preview", "preview-local", "publish", "sync", "diagnose", "publish-plan", "list"])
     p.add_argument("--repo", default="")
+    p.add_argument("--name", default="", help="Nome do novo repositório privado")
     p.add_argument("--branch", default="")
     p.add_argument("--path", default="", help="Checkout Git validado ou subpasta do workspace para preview-local")
     p.add_argument("--file", action="append", default=[], help="Arquivo aprovado para publicação (repetível)")
@@ -378,6 +415,9 @@ def main():
         return
     if a.action == "list":
         print(json.dumps(list_repositories(), ensure_ascii=False))
+        return
+    if a.action == "create":
+        print(json.dumps(create_repository(a.name, a.approve), ensure_ascii=False))
         return
     if a.action == "preview-local":
         if a.repo or a.branch:

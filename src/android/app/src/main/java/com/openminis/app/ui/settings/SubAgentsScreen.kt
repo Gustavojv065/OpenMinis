@@ -28,6 +28,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,8 +44,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.openminis.app.BuildConfig
 import com.openminis.app.MinisApp
 import com.openminis.app.R
+import com.openminis.app.agent.jobs.AgentJob
+import com.openminis.app.agent.jobs.AgentJobRegistry
+import com.openminis.app.agent.jobs.AgentJobState
 import com.openminis.app.data.model.AltivSpecialists
 import com.openminis.app.data.model.SubAgentDefinition
 import com.openminis.app.data.model.ThinkingLevel
@@ -72,7 +77,7 @@ fun SubAgentsScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
     val repo = remember { (context.applicationContext as MinisApp).providerRepository }
     // Re-read on every recomposition rather than caching: an edit made on the
     // detail screen must be visible on the way back, and the roster is bounded
-    // at 10 so re-normalising is free.
+    // at a small fixed count so re-normalising is inexpensive.
     var generation by remember { mutableStateOf(0) }
     val roster = remember(generation) { repo.subAgents }
 
@@ -131,6 +136,9 @@ fun SubAgentsScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
                     },
                 )
             }
+        }
+        if (BuildConfig.FLAVOR == "altiv") {
+            StudioAgentActivity()
         }
         // Dimmed but still editable when the switch is off: off means "not
         // offered to the model", not "cannot be configured" — the same rule the
@@ -215,6 +223,40 @@ fun SubAgentsScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
                 )
             }
         }
+        }
+    }
+}
+
+@Composable
+private fun StudioAgentActivity() {
+    val jobs by AgentJobRegistry.jobs.collectAsState()
+    val activeChats by AgentJobRegistry.parentsWithAgentWork.collectAsState()
+    val recent = jobs.values.asSequence()
+        .filter { it.target.isChildOfCurrent }
+        .sortedWith(compareByDescending<AgentJob> { it.isActive }
+            .thenByDescending { it.createdAtMs })
+        .take(5)
+        .toList()
+    SettingsSection(header = stringResource(R.string.studio_activity)) {
+        SettingsRow(
+            title = if (activeChats.isEmpty()) stringResource(R.string.studio_activity_idle)
+                else stringResource(R.string.studio_activity_chats, activeChats.size),
+            showDivider = recent.isNotEmpty(),
+        )
+        recent.forEachIndexed { index, job ->
+            val status = when (job.state) {
+                AgentJobState.PENDING -> R.string.studio_activity_pending
+                AgentJobState.RUNNING -> R.string.studio_activity_running
+                AgentJobState.DONE -> R.string.studio_activity_done
+                AgentJobState.CANCELLED -> R.string.studio_activity_cancelled
+                AgentJobState.FAILED -> R.string.studio_activity_failed
+                AgentJobState.TIMEOUT -> R.string.studio_activity_timeout
+            }
+            SettingsRow(
+                title = job.agentName ?: stringResource(R.string.sub_agent_builtin_name),
+                subtitle = stringResource(status),
+                showDivider = index < recent.lastIndex,
+            )
         }
     }
 }

@@ -103,6 +103,11 @@ ALTIV developer workflow (use only tools you actually have):
   Use its authenticated paginated result, not search_repositories. If the helper
   fails, inspect its actual error and environment before choosing a fallback.
   Never ask for credentials in chat or claim a search result is exhaustive.
+- For a new GitHub repository, confirm owner, name and visibility before
+  creating it. Use the configured GitHub MCP when it exposes create_repository.
+  For an approved private repository under the authenticated account, the fallback
+  is python3 /usr/local/bin/altiv-workspace.py create --name NAME --approve.
+  On an uncertain response, verify the repository in GitHub before retrying.
 - For localhost requests, identify the checkout by its verified Git origin,
   not by the page title or branding. A repository can contain a renamed site.
   Use the workspace helper and verify the live server and browser independently.
