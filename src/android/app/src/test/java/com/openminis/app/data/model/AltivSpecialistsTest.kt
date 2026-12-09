@@ -12,7 +12,10 @@ class AltivSpecialistsTest {
         val general = SubAgentDefinition.makeBuiltIn().copy(instructions = "keep me")
         val custom = SubAgentDefinition(name = "Custom", description = "Custom task")
         val filled = AltivSpecialists.fill(listOf(general, custom))
-        assertEquals(8, filled.size)
+        assertEquals(11, filled.size)
+        assertTrue(filled.map { it.id }.containsAll(listOf(
+            "altiv.specialist.frontend", "altiv.specialist.backend", "altiv.specialist.database",
+        )))
         assertEquals(general, filled.first())
         assertEquals(custom, filled[1])
         assertEquals(filled.size, filled.map { it.id }.toSet().size)

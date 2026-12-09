@@ -1009,6 +1009,7 @@ fun ChatSplitScaffoldRoute(
                 onEditProviderClick = { id -> navController.safeNavigate(Routes.providerDetail(id)) },
                 onAddApiProviderClick = { navController.safeNavigate(Routes.ADD_PROVIDER) },
                 onManageOfflineModelsClick = { navController.safeNavigate(Routes.ALTIV_OFFLINE_MODELS) },
+                onOpenAgentTeam = { navController.safeNavigate(Routes.SUB_AGENTS) },
             )
         },
     )

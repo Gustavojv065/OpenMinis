@@ -273,12 +273,99 @@ def prepare_dependencies(target):
         raise WorkspaceError("npm install alternativo falhou; verifique dependências e conectividade")
 
 
+LOCAL_PREVIEW_SERVER = """
+import http.server, pathlib, sys
+root = pathlib.Path.cwd().resolve()
+
+class ProjectHandler(http.server.SimpleHTTPRequestHandler):
+    def send_head(self):
+        candidate = pathlib.Path(self.translate_path(self.path)).resolve()
+        if candidate.is_dir():
+            candidate = (candidate / "index.html").resolve()
+        if not candidate.is_relative_to(root) or any(
+            part.startswith(".") or part == "node_modules" for part in candidate.relative_to(root).parts
+        ) or not candidate.is_file():
+            self.send_error(404)
+            return None
+        if candidate.suffix.lower() not in {
+            ".html", ".css", ".js", ".mjs", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg",
+            ".ico", ".woff", ".woff2", ".ttf", ".avif", ".mp4", ".webm", ".mp3", ".wasm",
+        }:
+            self.send_error(404)
+            return None
+        return super().send_head()
+
+with http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), ProjectHandler) as server:
+    server.serve_forever()
+"""
+
+
+def start_preview(target, command, label, port):
+    if not 1024 <= port <= 65535:
+        raise WorkspaceError("Porta inválida")
+    with socket.socket() as probe:
+        if probe.connect_ex(("127.0.0.1", port)) == 0:
+            raise WorkspaceError("Porta ocupada; escolha outra porta para evitar abrir projeto incorreto")
+    logdir = ROOT / ".preview-logs"
+    logdir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    logpath = logdir / (label + "-" + str(port) + ".log")
+    env = {k: v for k, v in os.environ.items() if not any(
+        word in k.upper() for word in ("TOKEN", "SECRET", "PASSWORD", "API_KEY", "PAT"))}
+    # Keep the preview alive across shell invocations; bounded restart loop.
+    supervisor = """import subprocess, sys, time, signal
+command = sys.argv[1:]
+child = None
+def stop(signum, frame):
+    if child is not None and child.poll() is None:
+        child.terminate()
+    sys.exit(0)
+signal.signal(signal.SIGTERM, stop)
+attempt = 0
+while attempt < 6:
+    started = time.monotonic()
+    child = subprocess.Popen(command)
+    child.wait()
+    if time.monotonic() - started > 60:
+        attempt = 0
+    time.sleep(min(2 ** attempt, 15))
+    attempt += 1
+"""
+    with logpath.open("ab") as log:
+        process = subprocess.Popen([sys.executable, "-c", supervisor, *command],
+                                   cwd=target, env=env, stdin=subprocess.DEVNULL,
+                                   stdout=log, stderr=log, start_new_session=True)
+    url = "http://127.0.0.1:%d/" % port
+    for _ in range(60):
+        if process.poll() is not None:
+            raise WorkspaceError("Servidor encerrou; consulte log local do preview")
+        try:
+            with urllib.request.urlopen(url, timeout=1) as response:
+                if response.status == 200 and process.poll() is None:
+                    return {"status": "preview", "url": url, "pid": process.pid}
+        except (urllib.error.URLError, TimeoutError):
+            pass
+        time.sleep(0.5)
+    process.terminate()
+    raise WorkspaceError("Preview não respondeu HTTP 200; consulte log local")
+
+
+def preview_local(path, port, root=Path("/var/minis/workspace")):
+    if not path:
+        raise WorkspaceError("Informe a pasta do projeto local em --path")
+    root = root.resolve()
+    target = Path(path).resolve()
+    if target == root or not target.is_relative_to(root) or not (target / "index.html").is_file():
+        raise WorkspaceError("Use uma subpasta do workspace com index.html")
+    result = start_preview(target, [sys.executable, "-c", LOCAL_PREVIEW_SERVER, str(port)], "local", port)
+    return {"directory": str(target), "framework": "html-static", **result}
+
+
 def main():
     p = argparse.ArgumentParser(description="ALTIV: projetos GitHub locais")
-    p.add_argument("action", choices=["setup", "clone", "status", "diff", "preview", "publish", "sync", "diagnose", "publish-plan", "list"])
+    p.add_argument("action", choices=["setup", "clone", "status", "diff", "preview", "preview-local", "publish", "sync", "diagnose", "publish-plan", "list"])
     p.add_argument("--repo", default="")
     p.add_argument("--branch", default="")
-    p.add_argument("--path", default="", help="Checkout local existente (origem Git validada)")
+    p.add_argument("--path", default="", help="Checkout Git validado ou subpasta do workspace para preview-local")
     p.add_argument("--file", action="append", default=[], help="Arquivo aprovado para publicação (repetível)")
     p.add_argument("--approve", action="store_true", help="Confirma envio ao GitHub")
     p.add_argument("--message", default="feat: alterações revisadas no ALTIV DEV AI")
@@ -291,6 +378,11 @@ def main():
         return
     if a.action == "list":
         print(json.dumps(list_repositories(), ensure_ascii=False))
+        return
+    if a.action == "preview-local":
+        if a.repo or a.branch:
+            raise WorkspaceError("Preview local usa --path e --port sem repositório ou branch")
+        print(json.dumps(preview_local(a.path, a.port), ensure_ascii=False))
         return
     if not REPO_RE.fullmatch(a.repo) or ".." in a.repo:
         raise WorkspaceError("Informe o repositório exato dono/nome")
@@ -340,8 +432,6 @@ def main():
         print(json.dumps({"status": "review", "diff": (changes + "\n" + staged)[:60000],
                           **info}, ensure_ascii=False))
     elif a.action == "preview":
-        if not 1024 <= a.port <= 65535:
-            raise WorkspaceError("Porta inválida")
         if info["framework"] == "html-static":
             command = [sys.executable, "-m", "http.server", str(a.port),
                        "--bind", "127.0.0.1", "--directory", str(target)]
@@ -352,52 +442,8 @@ def main():
                        "--host", "127.0.0.1", "--port", str(a.port), "--strictPort"]
         else:
             raise WorkspaceError("Framework requer servidor compatível: " + info["framework"])
-        with socket.socket() as probe:
-            if probe.connect_ex(("127.0.0.1", a.port)) == 0:
-                raise WorkspaceError("Porta ocupada; escolha outra porta para evitar abrir projeto incorreto")
-        logdir = ROOT / ".preview-logs"
-        logdir.mkdir(mode=0o700, parents=True, exist_ok=True)
-        logpath = logdir / (a.repo.replace("/", "__") + "-" + str(a.port) + ".log")
-        env = {k: v for k, v in os.environ.items() if not any(
-            word in k.upper() for word in ("TOKEN", "SECRET", "PASSWORD", "API_KEY", "PAT"))}
-        # Keep the preview alive across shell invocations; bounded restart loop.
-        supervisor = """import subprocess, sys, time, signal
-command = sys.argv[1:]
-child = None
-def stop(signum, frame):
-    if child is not None and child.poll() is None:
-        child.terminate()
-    sys.exit(0)
-signal.signal(signal.SIGTERM, stop)
-attempt = 0
-while attempt < 6:
-    started = time.monotonic()
-    child = subprocess.Popen(command)
-    child.wait()
-    if time.monotonic() - started > 60:
-        attempt = 0
-    time.sleep(min(2 ** attempt, 15))
-    attempt += 1
-"""
-        with logpath.open("ab") as log:
-            process = subprocess.Popen([sys.executable, "-c", supervisor, *command],
-                                       cwd=target, env=env, stdin=subprocess.DEVNULL,
-                                       stdout=log, stderr=log, start_new_session=True)
-        url = "http://127.0.0.1:%d/" % a.port
-        for _ in range(60):
-            if process.poll() is not None:
-                raise WorkspaceError("Servidor encerrou; consulte log local do preview")
-            try:
-                with urllib.request.urlopen(url, timeout=1) as response:
-                    if response.status == 200 and process.poll() is None:
-                        print(json.dumps({"status": "preview", "repository": a.repo,
-                                          "url": url, "pid": process.pid, **info}, ensure_ascii=False))
-                        return
-            except (urllib.error.URLError, TimeoutError):
-                pass
-            time.sleep(0.5)
-        process.terminate()
-        raise WorkspaceError("Preview não respondeu HTTP 200; consulte log local")
+        preview = start_preview(target, command, a.repo.replace("/", "__"), a.port)
+        print(json.dumps({"repository": a.repo, **info, **preview}, ensure_ascii=False))
     elif a.action == "publish":
         if not a.approve:
             raise WorkspaceError("Envio bloqueado: aprovação explícita (--approve) necessária")

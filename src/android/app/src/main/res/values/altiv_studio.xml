@@ -1,0 +1,17 @@
+<resources>
+    <string name="studio_website">Create a site</string>
+    <string name="studio_app">Create an app</string>
+    <string name="studio_video">Create a video</string>
+    <string name="studio_image">Create an image</string>
+    <string name="studio_github">GitHub projects</string>
+    <string name="studio_agents">Agent team</string>
+    <string name="studio_documents">Documents</string>
+    <string name="studio_personal">Personal assistant</string>
+    <string name="studio_prompt_website">Create a professional website for\u0020</string>
+    <string name="studio_prompt_app">Create an app for\u0020</string>
+    <string name="studio_prompt_video">Create a video about\u0020</string>
+    <string name="studio_prompt_image">Create an image of\u0020</string>
+    <string name="studio_prompt_github">List my GitHub repositories</string>
+    <string name="studio_prompt_documents">Create a document about\u0020</string>
+    <string name="studio_prompt_personal">Help me organize\u0020</string>
+</resources>

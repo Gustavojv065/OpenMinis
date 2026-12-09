@@ -1,0 +1,17 @@
+<resources>
+    <string name="studio_website">Criar site</string>
+    <string name="studio_app">Criar aplicativo</string>
+    <string name="studio_video">Criar vídeo</string>
+    <string name="studio_image">Criar imagem</string>
+    <string name="studio_github">Projetos GitHub</string>
+    <string name="studio_agents">Equipe de agentes</string>
+    <string name="studio_documents">Documentos</string>
+    <string name="studio_personal">Assistente pessoal</string>
+    <string name="studio_prompt_website">Crie um site profissional para\u0020</string>
+    <string name="studio_prompt_app">Crie um aplicativo para\u0020</string>
+    <string name="studio_prompt_video">Crie um vídeo sobre\u0020</string>
+    <string name="studio_prompt_image">Crie uma imagem de\u0020</string>
+    <string name="studio_prompt_github">Liste meus repositórios do GitHub</string>
+    <string name="studio_prompt_documents">Crie um documento sobre\u0020</string>
+    <string name="studio_prompt_personal">Ajude-me a organizar\u0020</string>
+</resources>
