@@ -77,6 +77,17 @@ docker run --rm --platform linux/arm64 \
   --mount "type=bind,source=$STAGING/rootfs,target=/altiv-rootfs" \
   alpine:3.21 chroot /altiv-rootfs /usr/local/bin/altiv-dev-check
 
+# Prove that the renderer works with the same FFmpeg and Python shipped on ARM64.
+install -m 644 "$PROJECT_ROOT/src/android/app/src/altiv/assets/default_mount/usr/local/bin/altiv-studio-video.py" \
+  "$STAGING/rootfs/tmp/altiv-studio-video.py"
+printf '%s\n' '{"scenes":[{"seconds":1,"caption":"Produção ALTIV"}]}' > "$STAGING/rootfs/tmp/altiv-studio-test.json"
+docker run --rm --platform linux/arm64 \
+  --mount "type=bind,source=$STAGING/rootfs,target=/altiv-rootfs" \
+  alpine:3.21 chroot /altiv-rootfs /usr/bin/python3 \
+    /tmp/altiv-studio-video.py /tmp/altiv-studio-test.json /tmp/altiv-studio-test.mp4
+sudo rm -f "$STAGING/rootfs/tmp/altiv-studio-video.py" \
+  "$STAGING/rootfs/tmp/altiv-studio-test.json" "$STAGING/rootfs/tmp/altiv-studio-test.mp4"
+
 # RootfsManager.extractTar understands POSIX ustar + gzip; PAX/GNU longname
 # extension entries would be ignored and silently lose executable names.
 tar --format=ustar --numeric-owner --owner=0 --group=0 \

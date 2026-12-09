@@ -14,6 +14,7 @@ EXPECTED_SKILLS = 93
 REQUIRED_ASSETS = (
     "assets/default_mount/usr/local/bin/altiv-document.py",
     "assets/default_mount/usr/local/bin/altiv-video.py",
+    "assets/default_mount/usr/local/bin/altiv-studio-video.py",
     "assets/default_mount/usr/local/bin/altiv-media-check",
 )
 

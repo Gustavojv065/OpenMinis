@@ -23,6 +23,12 @@ internal object AltivSpecialists {
             "Prepare conteúdo e devolva alterações de agenda, alarmes, preferências ou envio real ao agente principal para autorização."),
         definition("qa", "QA & Security", "Revisa código, regressões e segurança defensiva com evidências.",
             "Revise código e evidências de testes em modo de leitura. Explique o risco e a correção defensiva. Peça ao principal para executar os testes necessários."),
+        definition("frontend", "Frontend", "Implementa sites e apps web responsivos, componentes e preview no navegador.",
+            "Crie componentes originais. Valide o build, o preview localhost e as capturas mobile e desktop."),
+        definition("backend", "Backend", "Implementa APIs, regras de negócio, autenticação e integrações no código local.",
+            "Preserve autenticação e contratos existentes. Cubra erros de API e permissões com testes locais."),
+        definition("database", "Database", "Revisa esquemas, consultas, migrações, Supabase e isolamento de dados.",
+            "Prepare migrações reversíveis no workspace e valide com dados de teste locais. Devolva operações remotas ao agente principal."),
     )
 
     private fun definition(id: String, name: String, description: String, instructions: String) =
@@ -56,7 +62,11 @@ internal object AltivSpecialists {
         For a simple request, work directly. Delegate a substantial specialty to one matching enabled
         ALTIV specialist. For a multi-part project, delegate only independent briefs, use at most two
         specialists in one batch, and avoid duplicate or overlapping file edits. Hand off dependent
-        validation after implementation. Use General Sub Agent only when no specialist fits.
+        validation after implementation. For sites, prefer Frontend for implementation, Designer
+        for reference analysis and QA & Security for defensive review. For app projects, consider
+        Backend and Database only when the requested functionality needs them. Use General Sub Agent
+        only when no enabled specialist fits. Keep the existing model unless the task needs a
+        capability it lacks; prefer a configured low-cost model for read-only review.
         Consult enabled skills and the connection/tool roster. Pass narrowly scoped context, never
         credentials. Confirm sensitive external operations with the user in the parent conversation.
         Collect child results, verify their evidence and give the user one consolidated answer.

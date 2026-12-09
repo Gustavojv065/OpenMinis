@@ -20,7 +20,7 @@ import java.util.UUID
  */
 object SubAgentLimits {
     /** Including the built-in one. */
-    const val MAX_COUNT = 10
+    val MAX_COUNT: Int = if (com.openminis.app.BuildConfig.FLAVOR == "altiv") 13 else 10
     const val NAME_MAX_LENGTH = 40
 
     /** The only free text that reaches the main conversation. */

@@ -372,7 +372,7 @@ class SkillRepository(private val context: Context) {
         } else {
             val picked = linkedMapOf<String, Skill>() // preserves insertion order + id dedupe
             if (BuildConfig.FLAVOR == "altiv" && request.isNotBlank()) {
-                val terms = AltivProfessionalSkillRouting.terms(request)
+                val terms = AltivProfessionalSkillRouting.requestTerms(request)
                 enabled.asSequence()
                     .map { it to AltivProfessionalSkillRouting.relevance(terms, it.name, it.description) }
                     .filter { it.second > 0 }

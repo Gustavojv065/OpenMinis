@@ -27,6 +27,14 @@ class AltivProfessionalSkillRoutingTest {
         assertEquals(setOf("narracao", "audio"), terms)
     }
 
+    @Test fun studioRequestsSurfaceEnglishSkillNames() {
+        val site = AltivProfessionalSkillRouting.requestTerms("Crie um site profissional")
+        val video = AltivProfessionalSkillRouting.requestTerms("Crie um comercial de 30 segundos")
+        assertTrue(AltivProfessionalSkillRouting.relevance(site, "Website Builder", "") > 0)
+        assertTrue(AltivProfessionalSkillRouting.relevance(video, "Video Storyboard", "") > 0)
+        assertEquals(0, AltivProfessionalSkillRouting.relevance(site, "Video Storyboard", ""))
+    }
+
     @Test fun codingGuidancePreservesExistingRepoAndRequiresTests() {
         val guidance = AltivProfessionalSkillRouting.GUIDANCE
         assertTrue(guidance.contains("SKILL.md"))

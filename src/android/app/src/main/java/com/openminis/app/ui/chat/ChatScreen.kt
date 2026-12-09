@@ -572,6 +572,7 @@ fun ChatScreen(
     onEditProviderClick: (instanceId: String) -> Unit = {},
     onAddApiProviderClick: () -> Unit = {},
     onManageOfflineModelsClick: () -> Unit = {},
+    onOpenAgentTeam: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -5786,6 +5787,17 @@ fun ChatScreen(
                     .padding(horizontal = 12.dp)
                     .padding(top = 2.dp, bottom = 8.dp),
             ) {
+                if (BuildConfig.FLAVOR == "altiv" && sessionId.startsWith("__new__") &&
+                    messages.isEmpty() && !isStreaming && inputText.isBlank()
+                ) {
+                    AltivStudioShortcuts(
+                        onPrompt = { prompt ->
+                            viewModel.setInputText(prompt)
+                            inputFocusRequester.requestFocus()
+                        },
+                        onOpenAgentTeam = onOpenAgentTeam,
+                    )
+                }
                 // T13 banner moved INSIDE the LazyColumn so it renders at the
                 // visual end of the message list (mirrors iOS — see the
                 // banner item before items() in the LazyColumn block above).

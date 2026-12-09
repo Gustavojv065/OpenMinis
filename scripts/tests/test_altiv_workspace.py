@@ -1,6 +1,12 @@
 """Offline safety tests for ALTIV workspace operations."""
 import importlib.util
+import io
 import os
+import signal
+import socket
+import subprocess
+import urllib.error
+import urllib.request
 from pathlib import Path
 import tempfile
 import unittest
@@ -14,6 +20,21 @@ spec.loader.exec_module(m)
 
 
 class WorkspaceTests(unittest.TestCase):
+    def test_create_repository_requires_approval_and_uses_private_post(self):
+        with patch.object(m.urllib.request, "build_opener") as build:
+            with self.assertRaises(m.WorkspaceError):
+                m.create_repository("new-site", approved=False)
+            build.assert_not_called()
+            response = io.BytesIO(b'{"full_name":"owner/new-site","private":true}')
+            response.status = 201
+            build.return_value.open.return_value = response
+            with patch.dict(os.environ, {"ALTIV_GITHUB_MCP_TOKEN": "mock-token"}):
+                result = m.create_repository("new-site", approved=True)
+            request = build.return_value.open.call_args.args[0]
+            self.assertEqual(("POST", "https://api.github.com/user/repos"), (request.method, request.full_url))
+            self.assertEqual(b'{"name": "new-site", "private": true}', request.data)
+            self.assertEqual("https://github.com/owner/new-site", result["url"])
+
     def test_reject_repo_traversal(self):
         for value in ("../repo", "owner/../bad", "owner/repo/extra", "/absolute"):
             with self.assertRaises(m.WorkspaceError):
@@ -100,6 +121,43 @@ class WorkspaceTests(unittest.TestCase):
                 m.publication_plan(target, "owner/repo", "main", ["index.tsx"])
             with self.assertRaises(m.WorkspaceError):
                 m.publication_plan(target, "owner/repo", "fix/accessibility", ["README.md"])
+
+    def test_new_static_project_preview_serves_only_project_assets(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(m, "ROOT", Path(d) / "state"):
+            workspace = Path(d) / "workspace"
+            project = workspace / "new-site"
+            project.mkdir(parents=True)
+            (project / "index.html").write_text("<h1>ALTIV Studio</h1>")
+            (project / "style.css").write_text("body { color: black; }")
+            (project / ".private.js").write_text("secret")
+            (project / "secrets").mkdir()
+            (workspace / "other.html").write_text("outside")
+            (project / "other.html").symlink_to(workspace / "other.html")
+            with socket.socket() as probe:
+                probe.bind(("127.0.0.1", 0))
+                port = probe.getsockname()[1]
+            popen = subprocess.Popen
+            started = []
+            def capture_process(*args, **kwargs):
+                process = popen(*args, **kwargs)
+                started.append(process)
+                return process
+            with patch.object(m.subprocess, "Popen", side_effect=capture_process):
+                preview = m.preview_local(str(project), port, workspace)
+            try:
+                with urllib.request.urlopen(preview["url"], timeout=3) as response:
+                    self.assertEqual(response.read(), b"<h1>ALTIV Studio</h1>")
+                with urllib.request.urlopen(preview["url"] + "style.css", timeout=3) as response:
+                    self.assertEqual(response.status, 200)
+                for path in (".private.js", "secrets/", "other.html"):
+                    with self.assertRaises(urllib.error.HTTPError) as err:
+                        urllib.request.urlopen(preview["url"] + path, timeout=3)
+                    self.assertEqual(404, err.exception.code)
+            finally:
+                started[0].send_signal(signal.SIGTERM)
+                started[0].wait(timeout=5)
+            with self.assertRaises(m.WorkspaceError):
+                m.preview_local(str(workspace), port, workspace)
 
     def test_framework_detection_and_dirty_status(self):
         with tempfile.TemporaryDirectory() as d:
